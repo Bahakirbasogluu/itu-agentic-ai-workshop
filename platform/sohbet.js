@@ -1,5 +1,5 @@
 /* Sohbet kutusu, agent'ın adımlarının görünümü ve agent-to-agent haritası. */
-import { $, agentBul, dugme, durum, el, ikon, ikonDugme, kayitYaz, yeniKimlik } from "./ortak.js";
+import { $, agentBul, baslikBul, dugme, durum, el, ikon, kayitYaz, yeniKimlik } from "./ortak.js";
 import { agentCalistir, akisCalistir } from "./motor.js";
 
 const deger = (v) => (Array.isArray(v) ? (v.length ? v.map(deger).join("\n") : "boş") : v && typeof v === "object" ? Object.entries(v).map(([k, x]) => `${k}: ${deger(x)}`).join(", ") : typeof v === "boolean" ? (v ? "evet" : "hayır") : String(v ?? ""));
@@ -27,18 +27,30 @@ function ogeDugumu(o, d) {
   }
   return el("li");
 }
-/* Adımları listeye yazar; motor bu nesneyi kullanır. Kayıtlı bir çalışmayı da aynı kod çizer. */
-export function izKur(kap, ogeler = [], hareket) {
-  const dugum = new WeakMap(), bekleyen = new Map();
-  const liste = (ust) => (ust ? dugum.get(ust).alt : kap);
+/* Adımları listeye yazar; motor bu nesneyi kullanır. Kayıtlı bir çalışmayı da aynı kod çizer.
+   topla: agent'ın ara adımları tek bir başlık altında durur, iş bitince kapanır. */
+export function izKur(kap, ogeler = [], { hareket, topla } = {}) {
+  const dugum = new WeakMap(), bekleyen = new Map(); let grup = null;
+  const ARA = ["dusunce", "arac", "devir"];
+  const grupBitir = () => { if (!grup) return; grup.ozet.textContent = `${grup.sayi} adımda tamamlandı`; grup.kok.firstChild.open = false; grup.kok.classList.remove("suruyor"); grup = null; };
+  function grupAl() {
+    if (grup) return grup; const liste = el("ol.iz"), ozet = el("span", "Çalışıyor"), kok = el("li.adimlar.suruyor", el("details", { open: true }, el("summary", ozet, ikon("asagi")), liste));
+    kap.append(kok); return (grup = { kok, liste, ozet, sayi: 0 });
+  }
+  const liste = (ust, t) => (ust ? dugum.get(ust).alt : topla && ARA.includes(t) ? grupAl().liste : kap);
   const kaydir = (b) => { const s = kap.closest(".kaydir"); if (s && s.scrollHeight - s.scrollTop - s.clientHeight < 260) s.scrollTop = s.scrollHeight; else if (!s) b?.scrollIntoView({ block: "nearest" }); };
-  function cizdir(o, ust) { const d = { alt: el("ol.iz") }; dugum.set(o, d); d.li = ogeDugumu(o, d); liste(ust).append(d.li); (o.alt || []).forEach((a) => cizdir(a, o)); return d; }
-  ogeler.forEach((o) => cizdir(o));
+  function cizdir(o, ust) {
+    if (!ust && topla && !ARA.includes(o.t)) grupBitir();
+    const d = { alt: el("ol.iz") }; dugum.set(o, d); d.li = ogeDugumu(o, d); liste(ust, o.t).append(d.li);
+    if (!ust && grup && o.t !== "dusunce" && ARA.includes(o.t)) grup.sayi++;
+    (o.alt || []).forEach((x) => cizdir(x, o)); return d;
+  }
+  ogeler.forEach((o) => cizdir(o)); grupBitir();
   return {
     ogeler, hareket,
     ekle(o, ust) { (ust ? ust.alt : ogeler).push(o); const d = cizdir(o, ust); kaydir(d.li); },
     degisti(o) { const d = dugum.get(o); if (!d) return; const acik = $("details", d.li)?.open, y = ogeDugumu(o, d); if (o.t === "arac") $("details", y).open = !!acik; d.li.replaceWith(y); d.li = y; },
-    bekliyor(metin, ust) { const k = ust || kap; bekleyen.get(k)?.remove(); bekleyen.delete(k); if (!metin) return; const b = el("li.bekle", el("i"), metin); bekleyen.set(k, b); liste(ust).append(b); kaydir(b); },
+    bekliyor(metin, ust) { const k = ust || kap; bekleyen.get(k)?.remove(); bekleyen.delete(k); if (!metin) return; const b = el("li.bekle", el("span", metin)); bekleyen.set(k, b); (ust ? dugum.get(ust).alt : kap).append(b); kaydir(b); },
   };
 }
 
@@ -85,43 +97,48 @@ export function haritaKur(lider, ekip) {
   };
 }
 
+/* ---- yazı kutusu: ana sayfa ve sohbetler aynı kutuyu kullanır ---- */
+export function yazKutusu({ ipucu, sol, yolla, durdur }) {
+  const girdi = el("textarea", { rows: 1, maxlength: 6000, placeholder: ipucu, "aria-label": ipucu });
+  const gonder = el("button.gonder", { type: "submit", "aria-label": "Gönder", title: "Gönder", disabled: true }, ikon("yukariok2")), dur = el("button.gonder", { type: "button", "aria-label": "Durdur", title: "Durdur", onclick: () => durdur?.() }, ikon("dur")); dur.hidden = true;
+  const boy = () => { girdi.style.height = "auto"; girdi.style.height = Math.min(girdi.scrollHeight, 200) + "px"; gonder.disabled = !girdi.value.trim(); };
+  const ver = () => { const m = girdi.value.trim(); if (m && !gonder.hidden) { if (yolla(m) !== false) { girdi.value = ""; boy(); } } };
+  girdi.oninput = boy; girdi.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); ver(); } };
+  const kok = el("form.yaz-kutu", { onsubmit: (e) => { e.preventDefault(); ver(); }, onclick: (e) => { if (e.target === e.currentTarget) girdi.focus(); } }, girdi, el(".yaz-alt", el(".yaz-sol", sol), gonder, dur));
+  return { kok, girdi, yaz(m) { girdi.value = m; boy(); girdi.focus(); girdi.setSelectionRange(m.length, m.length); }, mesgul(m) { gonder.hidden = m; dur.hidden = !m; } };
+}
+
 /* ---- sohbet kutusu ---- */
 /* calistir({ gorev, gecmis, iz, sor, iptal, sayac }) -> { metin, mesajlar } */
-export function sohbetKutusu({ tur, hedef, ad, oneriler = [], bos, ipucu, calistir, kayit, harita, isaretler, ust, bitince }) {
-  let kontrol = null, k = kayit ? { ...kayit } : null;
-  const iz = el("ol.iz"), oneri = el(".oneriler"), girdi = el("textarea", { rows: 1, maxlength: 6000, placeholder: ipucu || "Bir şey yaz", "aria-label": ipucu || "Mesajın" });
-  const gonder = el("button.ana.gonder", { type: "submit", "aria-label": "Gönder", title: "Gönder" }, ikon("gonder")), dur = ikonDugme("Durdur", "dur", () => kontrol?.abort(), "dur"); dur.hidden = true;
-  const bosluk = el(".bos-sohbet", bos), alt = el("p.sohbet-ozet"), govde = el(".kaydir.sohbet-govde", { tabindex: 0, "aria-live": "polite" }, bosluk, iz, alt);
-  let gorunum;
-  const sifirla = (y) => { kontrol?.abort(); k = y ? { ...y } : null; iz.replaceChildren(); gorunum = izKur(iz, k?.ogeler || [], harita && ((o) => harita.hareket(o))); bosluk.hidden = !!k; oneri.hidden = !!k; alt.textContent = k?.token ? ozetYaz(k) : ""; harita?.sifirla(); };
+export function sohbetKutusu({ tur, hedef, ad, oneriler = [], bos, ipucu, calistir, kayit, harita, isaretler, ust, bitince, topla = true }) {
+  let kontrol = null, k = kayit ? { ...kayit } : null, gorunum;
+  const iz = el("ol.iz"), oneri = el(".oneriler"), kutu = yazKutusu({ ipucu: ipucu || "Bir şey yaz", yolla: (m) => yolla(m), durdur: () => kontrol?.abort() });
+  const alt = el("p.sohbet-ozet"), bosluk = el(".bos-sohbet", bos), govde = el(".kaydir.sohbet-govde", { tabindex: 0, "aria-live": "polite" }, el(".sutun", iz, alt));
   const ozetYaz = (x) => `${(x.sure / 1000).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} sn, ${x.token.toLocaleString("tr-TR")} token`;
-  const boy = () => { girdi.style.height = "auto"; girdi.style.height = Math.min(girdi.scrollHeight + 2, 180) + "px"; };
-  const mesgul = (m) => { gonder.hidden = m; dur.hidden = !m; kok.classList.toggle("calisiyor", m); };
+  const bosMu = (b) => { kok.classList.toggle("yeni", b); bosluk.hidden = oneri.hidden = !b; };
+  const sifirla = (y) => { kontrol?.abort(); k = y ? { ...y } : null; iz.replaceChildren(); gorunum = izKur(iz, k?.ogeler || [], { topla, hareket: harita && ((o) => harita.hareket(o)) }); bosMu(!k); alt.textContent = k?.token ? ozetYaz(k) : ""; harita?.sifirla(); };
 
-  async function yolla(metin) {
-    metin = metin.trim(); if (!metin || kontrol) return;
-    const benim = (kontrol = new AbortController()), sayac = { model: 0, arac: 0, token: 0 }, t = Date.now();
-    k ||= { id: yeniKimlik(), tur, hedef, ad, baslik: metin.replace(/\s+/g, " ").slice(0, 110), sure: 0, token: 0, mesajlar: [] }; k.ogeler = gorunum.ogeler;
-    bosluk.hidden = true; oneri.hidden = true; girdi.value = ""; boy(); alt.textContent = ""; harita?.sifirla(); mesgul(true);
-    gorunum.ekle({ t: "kisi", metin }); govde.scrollTop = govde.scrollHeight;
-    const gecmis = k.mesajlar || []; let r;
-    try { r = await calistir({ gorev: metin, gecmis, iz: gorunum, sor: sorKur(iz, benim.signal), iptal: benim.signal, sayac }); k.mesajlar = r.mesajlar; k.durum = "bitti"; }
-    catch (e) {
-      const durdu = e.name === "AbortError"; if (!durdu && !e.durum && e.durum !== 0) console.error(e);
-      gorunum.ekle({ t: "uyari", metin: durdu ? "Durdurdun." : e.message || "Beklenmeyen bir hata oldu. Tekrar dene." });
-      k.mesajlar = [...gecmis, { role: "user", content: metin }, { role: "assistant", content: "(Bu görev yarıda kaldı.)" }]; k.durum = durdu ? "durdu" : "hata"; harita?.sifirla();
-    } finally {
-      if (kontrol === benim) { kontrol = null; mesgul(false); }
-    }
-    k.sure += Date.now() - t; k.token += sayac.token; if (kok.isConnected || r) { alt.textContent = ozetYaz(k); kayitYaz({ ...k, isaretler: r ? isaretler : [] }); }
-    bitince?.(r, k);
+  function yolla(metin, baslik) {
+    metin = metin.trim(); if (!metin || kontrol) return false; calis(metin, baslik); return true;
   }
-  const oneriCiz = (l) => oneri.replaceChildren(...l.map((o) => dugme(o.ad, "oneri", () => yolla(o.metin))));
-  oneriCiz(oneriler);
-  girdi.oninput = boy; girdi.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); yolla(girdi.value); } };
-  const kok = el("section.sohbet", ust, govde, el("form.yaz", { onsubmit: (e) => { e.preventDefault(); yolla(girdi.value); } }, oneri, el(".yaz-satir", girdi, gonder, dur)));
+  async function calis(metin, baslik) {
+    const benim = (kontrol = new AbortController()), sayac = { model: 0, arac: 0, token: 0 }, t = Date.now();
+    k ||= { id: yeniKimlik(), tur, hedef, ad, baslik: baslik || baslikBul(metin), sure: 0, token: 0, mesajlar: [] }; k.ogeler = gorunum.ogeler; const bu = k;
+    bosMu(false); alt.textContent = ""; harita?.sifirla(); kutu.mesgul(true); kok.classList.add("calisiyor");
+    gorunum.ekle({ t: "kisi", metin }); govde.scrollTop = govde.scrollHeight;
+    const gecmis = bu.mesajlar || []; let r;
+    try { r = await calistir({ gorev: metin, gecmis, iz: gorunum, sor: sorKur(iz, benim.signal), iptal: benim.signal, sayac }); bu.mesajlar = r.mesajlar; bu.durum = "bitti"; }
+    catch (e) {
+      const durdu = e.name === "AbortError"; if (!durdu && e.durum === undefined) console.error(e);
+      gorunum.ekle({ t: "uyari", metin: durdu ? "Durdurdun." : e.message || "Beklenmeyen bir hata oldu. Tekrar dene." });
+      bu.mesajlar = [...gecmis, { role: "user", content: metin }, { role: "assistant", content: "(Bu görev yarıda kaldı.)" }]; bu.durum = durdu ? "durdu" : "hata"; harita?.sifirla();
+    } finally { if (kontrol === benim) { kontrol = null; kutu.mesgul(false); kok.classList.remove("calisiyor"); } }
+    bu.sure += Date.now() - t; bu.token += sayac.token; if (k === bu) alt.textContent = ozetYaz(bu); kayitYaz({ ...bu, isaretler: r ? isaretler : [] }); bitince?.(r, bu);
+  }
+  oneri.append(...oneriler.map((o) => dugme(o.ad, "oneri", () => yolla(o.metin, o.ad))));
+  const kok = el("section.sohbet", ust, govde, el(".yaz", el(".sutun", bosluk, kutu.kok, oneri)));
   sifirla(k);
-  return { kok, yolla, sifirla, oneriCiz, durdur: () => kontrol?.abort(), get calisiyor() { return !!kontrol; } };
+  return { kok, yolla, sifirla, yaz: kutu.yaz, durdur: () => kontrol?.abort(), get calisiyor() { return !!kontrol; } };
 }
 
 /* Alandaki bir agent'la konuşma kutusu. */
@@ -129,8 +146,8 @@ export function agentSohbeti(agentId, { kayit, harita = true } = {}) {
   const agent = agentBul(agentId); if (!agent) return null;
   const ekip = agent.baglilar.map(agentBul).filter(Boolean), h = harita && ekip.length ? haritaKur(agent, ekip) : null;
   const s = sohbetKutusu({
-    tur: "sohbet", hedef: agentId, ad: agent.ad, oneriler: agent.gorevler, kayit, harita: h, ust: h?.kok, ipucu: `${agent.ad} için bir görev yaz`, isaretler: ekip.length ? ["agent_calistir", "ekip"] : ["agent_calistir"],
-    bos: [el("p.bos-baslik", agent.ad), el("p", agent.aciklama)],
+    tur: "sohbet", hedef: agentId, ad: agent.ad, oneriler: agent.gorevler, kayit, harita: h, ust: h?.kok, ipucu: `${agent.ad} için bir mesaj yaz`, isaretler: ekip.length ? ["agent_calistir", "ekip"] : ["agent_calistir"],
+    bos: [el("span.karo.buyuk", ikon(agent.ikon)), el("p.bos-baslik", agent.ad), el("p", agent.aciklama)],
     calistir: (o) => { const a = agentBul(agentId); if (!a) throw Object.assign(new Error("Bu agent silinmiş."), { durum: 404 }); return agentCalistir({ ...o, agent: a, agentlar: durum.ben.agentlar }); },
   });
   return s;
@@ -158,6 +175,6 @@ export async function akisKos({ akis, girdi, kap, iptal, dugum }) {
     const durdu = e.name === "AbortError"; if (!durdu && e.durum === undefined) console.error(e); iptal.abort(); // paralel kollar da dursun
     g.ekle({ t: "uyari", metin: durdu ? "Durdurdun." : e.message }); r = { durum: durdu ? "durdu" : "hata", metin: "" };
   }
-  kayitYaz({ id: yeniKimlik(), tur: "akis", hedef: akis.id, ad: akis.ad, baslik: girdi.replace(/\s+/g, " ").slice(0, 110), sure: Date.now() - t, token: sayac.token, durum: r.durum, ogeler: [{ t: "kisi", metin: girdi }, ...g.ogeler], isaretler: r.durum === "bitti" || r.durum === "red" ? ["akis"] : [] });
+  kayitYaz({ id: yeniKimlik(), tur: "akis", hedef: akis.id, ad: akis.ad, baslik: baslikBul(girdi), sure: Date.now() - t, token: sayac.token, durum: r.durum, ogeler: [{ t: "kisi", metin: girdi }, ...g.ogeler], isaretler: r.durum === "bitti" || r.durum === "red" ? ["akis"] : [] });
   return { ...r, sayac, sure: Date.now() - t };
 }

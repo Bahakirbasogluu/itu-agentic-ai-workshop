@@ -12,6 +12,10 @@
 
 Hazırlayan: [Baha Kırbaşoğlu](https://github.com/Bahakirbasogluu)
 
+![Ana sayfa: tek yazı kutusundan asistana ya da bir agent'a yazılır](gorsel/ana.png)
+
+Asistana "bana bir sipariş sayfası yap" denince:
+
 ![Arayüz asistanının kurduğu sipariş sayfası](gorsel/studyo.png)
 
 | Agent ekibi | Akış |

@@ -26,7 +26,11 @@ export function ikon(ad, sinif = "") {
 export const dugme = (yazi, sinif, onclick, i) => el("button" + (sinif ? "." + sinif : ""), { type: "button", onclick }, i && ikon(i), yazi && el("span", yazi));
 export const ikonDugme = (ad, i, onclick, sinif = "simge") => el("button." + sinif, { type: "button", onclick, "aria-label": ad, title: ad }, ikon(i));
 export const alan = (etiket, girdi, not) => el("label.alan", el("span", etiket), not && el("small", not), girdi);
+/* Tarayıcıda hatırlanan küçük tercihler: açık panel, panel genişliği gibi. */
+export const tercih = { al: (k, v = null) => { try { return localStorage.getItem("studyo-" + k) ?? v; } catch { return v; } }, yaz: (k, v) => { try { localStorage.setItem("studyo-" + k, v); } catch { /* gizli pencere */ } } };
 export const zaman = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? "az önce" : s < 3600 ? `${Math.floor(s / 60)} dk önce` : new Date(t).toLocaleString("tr-TR", s < 86400 ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); };
+/* Son çalışmalar listesinde görünen ad: mailde konu satırı, yoksa metnin başı. */
+export const baslikBul = (m) => (/^Konu:\s*(.+)$/m.exec(m)?.[1] || m).replace(/\s+/g, " ").trim().slice(0, 110);
 export const yeniKimlik = () => "k_" + [...crypto.getRandomValues(new Uint8Array(9))].map((b) => b.toString(36).padStart(2, "0")).join("").slice(0, 16);
 export const doldur = (sablon, deger) => String(sablon || "").replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (t, ad) => { const k = ad.toLocaleLowerCase("tr"); return k in deger ? String(deger[k] ?? "") : t; });
 
@@ -94,12 +98,13 @@ export const kontrast = (a, b) => { const [x, y] = [isik(a), isik(b)].sort((m, n
 const okunur = (on, arka, hedef, oran) => { let r = on; for (let i = 1; i <= 20 && kontrast(r, arka) < oran; i++) r = karis(on, hedef, i / 20); return r; };
 const YAZI = { afis: ["Archivo", "Archivo:wdth,wght@75..100,400..900"], serif: ["Source Serif 4", "Source+Serif+4:wght@400..900"], yuvarlak: ["Nunito", "Nunito:wght@400..900"], daktilo: ["IBM Plex Mono", "IBM+Plex+Mono:wght@400;500;700"] };
 export function temaUygula(t) {
-  const zemin = t.zemin || (t.mod === "koyu" ? "#121113" : "#f2f1f4"), koyu = kontrast(zemin, "#ffffff") > kontrast(zemin, "#000000");
-  const yazi = koyu ? "#f6f4f9" : "#000000", yuzey = koyu ? karis(zemin, "#ffffff", 0.08) : karis(zemin, "#ffffff", 0.9), siyah = kontrast(t.vurgu, "#000000") >= kontrast(t.vurgu, "#ffffff");
+  const zemin = t.zemin || (t.mod === "koyu" ? "#1c1b1f" : "#ffffff"), koyu = kontrast(zemin, "#ffffff") > kontrast(zemin, "#000000");
+  const yazi = koyu ? "#f3f1f6" : "#17161a", yuzey = koyu ? karis(zemin, "#ffffff", 0.07) : karis(zemin, "#ffffff", 0.9), siyah = kontrast(t.vurgu, "#000000") >= kontrast(t.vurgu, "#ffffff");
   const d = {
-    zemin, yazi, yuzey, cizgi: karis(yuzey, yazi, koyu ? 0.2 : 0.13), soluk: okunur(karis(zemin, yazi, 0.6), zemin, yazi, 4.6), vurgu: t.vurgu, "vurgu-yazi": siyah ? "#000000" : "#ffffff", "vurgu-acik": karis(yuzey, t.vurgu, koyu ? 0.22 : 0.2), "vurgu-metin": okunur(t.vurgu, yuzey, yazi, 4.6),
+    zemin, yazi, yuzey, yan: koyu ? karis(zemin, "#000000", 0.22) : karis(zemin, yazi, 0.035), dolgu: karis(zemin, yazi, koyu ? 0.12 : 0.06),
+    cizgi: karis(zemin, yazi, koyu ? 0.17 : 0.12), soluk: okunur(karis(zemin, yazi, 0.6), karis(zemin, yazi, 0.06), yazi, 4.6), vurgu: t.vurgu, "vurgu-yazi": siyah ? "#000000" : "#ffffff", "vurgu-acik": karis(yuzey, t.vurgu, koyu ? 0.22 : 0.2), "vurgu-metin": okunur(t.vurgu, yuzey, yazi, 4.6),
     yesil: koyu ? "#8bd6a2" : "#1b7442", kirmizi: koyu ? "#ff9d8c" : "#b3321b", mor: koyu ? "#c5b8f5" : "#5c48b8",
-    kose: { keskin: "0px", yumusak: "8px", yuvarlak: "20px" }[t.kose], "kose-kucuk": { keskin: "0px", yumusak: "6px", yuvarlak: "14px" }[t.kose], bosluk: t.yogunluk === "sik" ? "12px" : "20px",
+    kose: { keskin: "0px", yumusak: "12px", yuvarlak: "22px" }[t.kose], "kose-kucuk": { keskin: "0px", yumusak: "8px", yuvarlak: "14px" }[t.kose], bosluk: t.yogunluk === "sik" ? "12px" : "20px",
     "yazi-ailesi": `"${YAZI[t.yazi_tipi][0]}", "Helvetica Neue", Arial, sans-serif`,
   };
   const k = document.documentElement; for (const [a, v] of Object.entries(d)) k.style.setProperty("--" + a, v);

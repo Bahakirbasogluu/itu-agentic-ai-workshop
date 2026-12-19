@@ -1,5 +1,5 @@
 /* Akış listesi ve akış tuvali. Adımlar yukarıdan aşağı kendiliğinden yerleşir; artı düğmesi araya adım ekler. */
-import { agentBul, akisBul, alan, dugme, durum, el, eminMisin, ikon, ikonDugme, komut, pencere } from "./ortak.js";
+import { agentBul, akisBul, alan, dugme, durum, el, eminMisin, ikon, ikonDugme, komut, pencere, tercih } from "./ortak.js";
 import { ADIM_IKON, akisKos } from "./sohbet.js";
 import { paylas } from "./agentlar.js";
 
@@ -9,7 +9,7 @@ const TUR = { agent: ["Agent", "Bir agent'a görev verir"], kosul: ["Koşul", "E
 export function akisListesi(asistanaYaz) {
   const yeni = async () => { const r = await komut("akis_olustur", { ad: `Yeni akış ${durum.ben.akislar.length + 1}`, adimlar: [{ tur: "agent", ad: "İlk adım", agent: durum.ben.agentlar[0]?.id, metin: "{{girdi}}" }] }); if (r) location.hash = "#/" + r.hedef.replace(":", "/"); };
   const mini = (l) => el("span.mini", l.map((a) => el("span.mini-adim" + (a.tur === "paralel" || a.tur === "kosul" ? ".dal" : ""), { title: a.ad }, ikon(a.tur === "agent" ? agentBul(a.agent)?.ikon || "robot" : ADIM_IKON[a.tur]))));
-  return el(".sayfa", el("header.sayfa-ust", el("div", el("h1", "Akışlar"), el("p", "Adımların sırasını sen belirlersin. Agent'lar, koşullar ve onaylar belli bir yolu izler.")), el(".dugmeler", dugme("Asistana kurdur", "ana", () => asistanaYaz("Şu işi yapan bir akış kur: ", true), "sihir"), durum.ben.agentlar.length > 0 && dugme("Boş akış", "ikincil", yeni, "arti"))),
+  return el(".sayfa", el("header.sayfa-ust", el("div", el("h1", "Akışlar"), el("p", "Agent'ları, koşulları ve onayları sıraya koy.")), el(".dugmeler", dugme("Asistana kurdur", "ana", () => asistanaYaz("Şu işi yapan bir akış kur: ", true), "sihir"), durum.ben.agentlar.length > 0 && dugme("Boş akış", "ikincil", yeni, "arti"))),
     durum.ben.akislar.length ? el(".akis-listesi", durum.ben.akislar.map((a) => el("a.akis-kart", { href: "#/akis/" + a.id }, el("span", el("b", a.ad), el("p", a.aciklama)), mini(a.adimlar)))) : el(".bos", ikon("akis"), el("p", "Henüz akışın yok. Asistana yapılacak işi anlat ya da boş akışla başla.")));
 }
 
@@ -39,7 +39,7 @@ function yerlestir(adimlar) {
     return l.length ? nereden : { ...ilk, gx: x, y: y - GY / 2 };
   }
   const gen = en(adimlar) + 80, s = koy(adimlar, gen / 2, 46 + GY, { x: gen / 2, y: 46, kimden: "girdi" }), alt = (adimlar.length ? s.y : 46) + GY;
-  c.push({ x: gen / 2, y: adimlar.length ? s.y : 46, x2: gen / 2, y2: alt, kimden: s.kimden, kime: "son" }); e.push({ x: gen / 2, y: alt - GY / 2, liste: adimlar, sira: adimlar.length });
+  c.push({ x: gen / 2, y: adimlar.length ? s.y : 46, x2: gen / 2, y2: alt, kimden: s.kimden, birlesti: s.birlesti, kime: "son" }); e.push({ x: gen / 2, y: alt - GY / 2, liste: adimlar, sira: adimlar.length });
   return { d, c, e, gen, boy: alt + 60, alt };
 }
 
@@ -62,7 +62,7 @@ export function akisSayfasi(id, kayitGirdi) {
     if (!tur) return;
     const ag = durum.ben.agentlar[0]?.id, ad = adVer(TUR[tur][0] + " adımı"), y = { agent: { agent: ag, metin: sira ? "{{onceki}}" : "{{girdi}}" }, kosul: { kosul_turu: "yapay_zeka", deger: "Metin olumlu mu?", evet: [], hayir: [] }, onay: { metin: "Devam edilsin mi?" }, metin: { metin: "{{onceki}}" }, paralel: {} }[tur];
     if (tur === "paralel") y.kollar = [1, 2].map((n) => [{ tur: "agent", ad: adVer(`Kol ${n}`), agent: ag, metin: "{{onceki}}" }]);
-    liste.splice(sira, 0, { tur, ad, ...y }); sekme = "adim"; await kaydet(ad); yanCiz();
+    liste.splice(sira, 0, { tur, ad, ...y }); sekme = "adim"; yanAc(true); await kaydet(ad); yanCiz();
   }
 
   function ciz() {
@@ -78,7 +78,7 @@ export function akisSayfasi(id, kayitGirdi) {
     parca.push(uc("Girdi", "mail", 10), uc("Sonuç", "bayrak", y.alt));
     for (const { a, x, y: t } of y.d) {
       const d = durumlar.get(a.id), ag = a.tur === "agent" && agentBul(a.agent);
-      const b = el(`button.dugum.${a.tur}`, { type: "button", "data-durum": d?.durum, "aria-pressed": String(secili === a.ad), onclick: () => { secili = a.ad; sekme = "adim"; ciz(); yanCiz(); if (matchMedia("(max-width:900px)").matches) yan.scrollIntoView({ behavior: "smooth" }); } },
+      const b = el(`button.dugum.${a.tur}`, { type: "button", "data-durum": d?.durum, "aria-pressed": String(secili === a.ad), onclick: () => { secili = a.ad; sekme = "adim"; yanAc(true); ciz(); yanCiz(); if (matchMedia("(max-width:900px)").matches) yan.scrollIntoView({ behavior: "smooth" }); } },
         el("span.karo", ikon(a.tur === "agent" ? ag?.ikon || "uyari" : ADIM_IKON[a.tur])), el("span.dugum-yazi", el("b", a.ad), el("small", d ? { calisiyor: "çalışıyor", bekliyor: "sıra sende", bitti: a.tur === "kosul" ? d.cikti : "bitti", red: "reddedildi", hata: "hata" }[d.durum] : a.tur === "agent" ? ag?.ad || "Agent silinmiş" : a.tur === "kosul" ? (a.kosul_turu === "icerir" ? `"${a.deger}" geçiyor mu?` : a.deger) : a.tur === "onay" ? "İnsan onayı" : a.tur === "paralel" ? "Aynı anda çalışır" : "Metin")));
       b.style.left = x + "px"; b.style.top = t + "px"; parca.push(b);
     }
@@ -102,7 +102,7 @@ export function akisSayfasi(id, kayitGirdi) {
       d?.cikti && [el("h3", "Son çıktısı"), el("p.cikti", d.cikti)]);
   }
   function yanCiz() {
-    yan.replaceChildren(el(".sekmeler", { role: "tablist" }, [["calistir", "Çalıştır"], ["adim", "Adım"]].map(([k, y]) => el("button", { type: "button", role: "tab", "aria-selected": String(k === sekme), onclick: () => { sekme = k; yanCiz(); } }, y))),
+    yan.replaceChildren(el("header.yan-ust", el(".sekmeler", { role: "tablist" }, [["calistir", "Çalıştır"], ["adim", "Adım"]].map(([k, y]) => el("button", { type: "button", role: "tab", "aria-selected": String(k === sekme), onclick: () => { sekme = k; yanCiz(); } }, y))), ikonDugme("Paneli kapat", "kapat", () => yanAc(false))),
       sekme === "adim" ? el(".sekme-govde.kaydir", adimAyari()) : el(".sekme-govde.kaydir", alan("Girdi", girdi), el(".dugmeler", calis, dur), iz, ozet));
   }
   async function calistir() {
@@ -114,8 +114,11 @@ export function akisSayfasi(id, kayitGirdi) {
   if (matchMedia("(max-width:900px)").matches && olcek === 1) olcek = 0.7;
   ciz(); yanCiz();
   requestAnimationFrame(() => { alanim.scrollLeft = (alanim.scrollWidth - alanim.clientWidth) / 2; });
-  const kok = el(".akis-sayfa", el("header.sayfa-ust.dar", el("a.geri", { href: "#/akislar", "aria-label": "Akış listesine dön" }, ikon("sol")), el("div", el("h1", f.ad), f.aciklama && el("p", f.aciklama)), el(".dugmeler", ikonDugme("Vitrinde paylaş", "paylas", () => paylas("akis", id)), ikonDugme("Akışı sil", "cop", async () => { if ((await eminMisin("Akış silinsin mi?", `"${f.ad}" silinir.`)) && (await komut("akis_sil", { akis: id }, true))) location.hash = "#/akislar"; }))),
-    el(".akis-govde", el(".tuval-kap", alanim, el(".yakinlas", ikonDugme("Uzaklaştır", "eksib", () => buyut(-0.1)), ikonDugme("Yakınlaştır", "artib", () => buyut(0.1)))), yan));
+  const panelDugme = dugme("Çalıştır ve düzenle", "ikincil", () => yanAc(!kok.classList.contains("acik")), "oynat"), yanAc = (v, yaz = true) => { kok.classList.toggle("acik", v); panelDugme.setAttribute("aria-pressed", String(v)); if (yaz) tercih.yaz("akis-yan", v ? "1" : "0"); };
+  const kok = el(".akis-sayfa", el(".tuval-kap", alanim, el(".yakinlas", ikonDugme("Uzaklaştır", "eksib", () => buyut(-0.1)), ikonDugme("Yakınlaştır", "artib", () => buyut(0.1)))), yan);
+  yanAc(tercih.al("akis-yan", "1") === "1" || matchMedia("(max-width:900px)").matches, false);
+  kok.sol = [el("span.karo", ikon(f.ikon)), el("div", el("h1", f.ad), el("p", f.aciklama))];
+  kok.eylem = [panelDugme, ikonDugme("Vitrinde paylaş", "paylas", () => paylas("akis", id)), ikonDugme("Akışı sil", "cop", async () => { if ((await eminMisin("Akış silinsin mi?", `"${f.ad}" silinir.`)) && (await komut("akis_sil", { akis: id }, true))) location.hash = "#/akislar"; })];
   kok.birak = () => kontrol?.abort(); kok.mesgul = () => !!kontrol;
   return kok;
 }

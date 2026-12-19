@@ -1,5 +1,5 @@
 /* Agent listesi ve agent düzenleme ekranı. */
-import { agentBul, alan, bildir, dugme, durum, el, eminMisin, ikon, ikonDugme, iste, benYaz, komut, pencere } from "./ortak.js";
+import { agentBul, alan, bildir, dugme, durum, el, eminMisin, ikon, ikonDugme, iste, benYaz, komut, pencere, tercih } from "./ortak.js";
 import { aracKur, sistemMetni } from "./motor.js";
 import { agentSohbeti } from "./sohbet.js";
 
@@ -9,11 +9,11 @@ const aracSayisi = (a) => a.araclar.length + a.ozel_araclar.length;
 export function agentListesi(asistanaYaz) {
   const gruplar = Map.groupBy(durum.ben.agentlar, (a) => a.grup || "Diğer");
   const yeni = async () => { const ad = `Yeni agent ${durum.ben.agentlar.length + 1}`, r = await komut("agent_olustur", { ad, aciklama: "Ne iş yaptığını tek cümleyle yaz.", rol: "Sen bir asistansın.", talimat: "Cevabı kısa yaz.\nBilmediğin bir şeyi uydurma." }); if (r) location.hash = "#/" + r.hedef.replace(":", "/"); };
-  return el(".sayfa", el("header.sayfa-ust", el("div", el("h1", "Agent'lar"), el("p", "Rolü, talimatı, araçları ve ekibi olan çalışanlar. Birini aç, konuş, sonra değiştir.")), el(".dugmeler", dugme("Asistana kurdur", "ana", () => asistanaYaz("Bana şu işi yapan bir agent kur: ", true), "sihir"), dugme("Boş agent", "ikincil", yeni, "arti"))),
+  return el(".sayfa", el("header.sayfa-ust", el("div", el("h1", "Agent'lar"), el("p", "Hazır bir agent'ı dene ya da kendi agent'ını kur.")), el(".dugmeler", dugme("Asistana kurdur", "ana", () => asistanaYaz("Bana şu işi yapan bir agent kur: ", true), "sihir"), dugme("Boş agent", "ikincil", yeni, "arti"))),
     [...gruplar].map(([g, l]) => el("section.grup", el("h2", g), el(".agent-izgara", l.map((a) => el("a.agent-kart", { href: "#/agent/" + a.id, "data-agent": a.id }, el("span.karo.buyuk", ikon(a.ikon)), el("span", el("b", a.ad), el("p", a.aciklama), el("small", [aracSayisi(a) ? `${aracSayisi(a)} araç` : "araçsız", a.baglilar.length && `ekibinde ${a.baglilar.length} agent`].filter(Boolean).join(", ")))))))));
 }
 
-const sohbetler = new Map(); let acikSekme = "talimat", mobil = "sohbet";
+const sohbetler = new Map(); let acikSekme = "talimat";
 export const sohbetleriSil = () => { sohbetler.forEach((x) => x.s.durdur()); sohbetler.clear(); };
 export function agentSayfasi(id, kayit) {
   const a = agentBul(id); if (!a) return el(".bos", ikon("robot"), el("p", "Bu agent artık yok."), el("a", { href: "#/agentlar" }, "Agent listesine dön"));
@@ -53,8 +53,12 @@ export function agentSayfasi(id, kayit) {
   const govde = el(".sekme-govde"), basliklar = el(".sekmeler", { role: "tablist" });
   const sec = (s) => { acikSekme = s; basliklar.replaceChildren(...Object.entries(SEKME).map(([k, [y]]) => el("button", { type: "button", role: "tab", "aria-selected": String(k === s), onclick: () => sec(k) }, y))); govde.replaceChildren(...[SEKME[s][1]()].flat(Infinity).filter(Boolean)); };
   sec(SEKME[acikSekme] ? acikSekme : "talimat");
-  const kok = el(".agent-sayfa", { "data-mobil": mobil }, el("header.sayfa-ust.dar", el("a.geri", { href: "#/agentlar", "aria-label": "Agent listesine dön" }, ikon("sol")), el("span.karo.buyuk", ikon(a.ikon)), el("div", el("h1", a.ad)), el(".dugmeler", dugme("Yeni sohbet", "ikincil", () => o.s.sifirla(), "arti"), ikonDugme("Vitrinde paylaş", "paylas", () => paylas("agent", id)), ikonDugme("Agent'ı sil", "cop", async () => { if (await eminMisin("Agent silinsin mi?", `"${a.ad}" silinir. Onu kullanan akış adımları çalışmaz.`)) { if (await komut("agent_sil", { agent: id }, true)) { location.hash = "#/agentlar"; } } }))),
-    el(".mobil-sekme", ["sohbet", "ayar"].map((m) => el("button", { type: "button", "aria-pressed": String(m === mobil), onclick: (e) => { mobil = m; kok.dataset.mobil = m; [...e.currentTarget.parentNode.children].forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget))); } }, m === "sohbet" ? "Konuş" : "Düzenle"))),
-    el(".agent-govde", el("section.ayarlar", basliklar, govde), o.s.kok));
+  const kok = el(".agent-sayfa", el("section.ayarlar", { "aria-label": "Agent ayarları" }, el("header.yan-ust", el("h2", "Agent ayarları"), ikonDugme("Ayarları kapat", "kapat", () => ac(false))), basliklar, govde), o.s.kok);
+  const duzenle = dugme("Düzenle", "ikincil", () => ac(!kok.classList.contains("acik")), "ayar"), ac = (v) => { kok.classList.toggle("acik", v); duzenle.setAttribute("aria-pressed", String(v)); tercih.yaz("ayarlar", v ? "1" : "0"); };
+  ac(tercih.al("ayarlar") === "1" && matchMedia("(min-width:901px)").matches);
+  kok.sol = [el("span.karo", ikon(a.ikon)), el("div", el("h1", a.ad), el("p", a.aciklama))];
+  kok.eylem = [duzenle, ikonDugme("Yeni sohbet", "kalem", () => o.s.sifirla()), ikonDugme("Vitrinde paylaş", "paylas", () => paylas("agent", id)), ikonDugme("Agent'ı sil", "cop", async () => { if (await eminMisin("Agent silinsin mi?", `"${a.ad}" silinir. Onu kullanan akış adımları çalışmaz.`)) { if (await komut("agent_sil", { agent: id }, true)) location.hash = "#/agentlar"; } })];
   return kok;
 }
+/* Ana sayfadan gelen mesajı agent'ın sohbetinde başlatır. */
+export function agentaYolla(id, metin, baslik) { const o = sohbetler.get(id); if (o && !o.s.calisiyor) { o.s.sifirla(); o.s.yolla(metin, baslik); } }

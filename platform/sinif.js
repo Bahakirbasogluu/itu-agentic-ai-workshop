@@ -7,37 +7,37 @@ const yukle = (kap, is) => { is().catch((e) => kap.replaceChildren(el("p.uyari",
 const ust = (b, a, ...d) => el("header.sayfa-ust", el("div", el("h1", b), a && el("p", a)), d.length > 0 && el(".dugmeler", d));
 
 export function vitrin() {
-  const liste = el(".vitrin-izgara", el("p.soluk", "Yükleniyor")), kok = el(".sayfa", ust("Vitrin", "Sınıfta paylaşılan agent'lar ve akışlar. Beğendiğini kendi alanına kopyalayıp değiştirebilirsin."), liste);
+  const liste = el(".vitrin-izgara", el("p.soluk", "Yükleniyor")), kok = el(".sayfa", ust("Vitrin", "Sınıfta paylaşılan agent'lar ve akışlar. Beğendiğini kopyala, kendine göre değiştir."), liste);
   const ciz = async () => {
     const l = await iste("api/vitrin"); if (!l.length) return liste.replaceChildren(el(".bos", ikon("vitrin"), el("p", "Henüz paylaşım yok. Bir agent'ı ya da akışı açıp paylaş simgesine bas.")));
     liste.replaceChildren(...l.map((v) => el("article.vitrin-kart", el("span.karo.buyuk", ikon(v.ikon)), el("div", el("h2", v.ad), el("small", `${v.sahip}, ${v.tur === "akis" ? "akış" : v.agentlar.length > 1 ? "agent ekibi" : "agent"}, ${zaman(v.zaman)}`), el("p", v.aciklama), el("p.soluk", v.adimlar ? "Adımlar: " + v.adimlar.join(", ") : v.agentlar.length > 1 ? "Ekip: " + v.agentlar.slice(1).map((a) => a.ad).join(", ") : v.agentlar[0]?.araclar.length ? "Araçlar: " + v.agentlar[0].araclar.join(", ") : "Araç kullanmıyor")),
-      el(".dugmeler", !v.benim && dugme("Kendime kopyala", "ikincil", async () => { try { const r = await iste("api/vitrin/" + v.id, { method: "POST", govde: {} }); benYaz(r.ben); location.hash = "#/" + r.hedef.replace(":", "/"); bildir("Alanına kopyalandı."); } catch (e) { bildir(e.message); } }, "kopya"), (v.benim || durum.ben.rol === "egitmen") && ikonDugme("Vitrinden kaldır", "cop", async () => { if (!(await eminMisin("Vitrinden kaldırılsın mı?", `"${v.ad}" artık sınıfta görünmez. Kopyalayanların kopyası kalır.`, "Kaldır"))) return; await iste("api/vitrin/" + v.id, { method: "DELETE" }).catch((e) => bildir(e.message)); ciz(); })))));
+      el(".dugmeler", !v.benim && dugme("Kendime kopyala", "ikincil", async () => { try { const r = await iste("api/vitrin/" + v.id, { method: "POST", govde: {} }); benYaz(r.ben); location.hash = "#/" + r.hedef.replace(":", "/"); bildir("Kopyalandı, artık senin."); } catch (e) { bildir(e.message); } }, "kopya"), (v.benim || durum.ben.rol === "egitmen") && ikonDugme("Vitrinden kaldır", "cop", async () => { if (!(await eminMisin("Vitrinden kaldırılsın mı?", `"${v.ad}" artık sınıfta görünmez. Kopyalayanların kopyası kalır.`, "Kaldır"))) return; await iste("api/vitrin/" + v.id, { method: "DELETE" }).catch((e) => bildir(e.message)); ciz(); })))));
   };
   return yukle(kok, ciz) && kok;
 }
 
 const DURUM = { bitti: "bitti", red: "reddedildi", durdu: "durduruldu", hata: "hata" };
 export function gecmis(id) {
-  if (!id) return el(".sayfa", ust("Çalışmalar", "Son 40 sohbetin ve akışın. Bunları yalnızca sen görürsün."), durum.ben.kayitlar.length ? el(".gecmis", durum.ben.kayitlar.map((k) => el("a.satir", { href: "#/gecmis/" + k.id }, el("span.karo", ikon(k.tur === "akis" ? "akis" : k.tur === "asistan" ? "sihir" : agentBul(k.hedef)?.ikon || "robot")), el("span.satir-yazi", el("b", k.baslik || k.ad), el("small", k.ad)), el("span.satir-son", el("span", zaman(k.zaman)), el("small" + (k.durum === "bitti" ? "" : ".olumsuz"), DURUM[k.durum] || ""))))) : el(".bos", ikon("saat"), el("p", "Bir agent ya da akış çalıştırınca her adımı burada kalır.")));
+  if (!id) return el(".sayfa", ust("Son çalışmalar", "Son 40 sohbetin ve akışın. Yalnızca sen görürsün."), durum.ben.kayitlar.length ? el(".gecmis", durum.ben.kayitlar.map((k) => el("a.satir", { href: "#/gecmis/" + k.id }, el("span.karo", ikon(k.tur === "akis" ? "akis" : k.tur === "asistan" ? "sihir" : agentBul(k.hedef)?.ikon || "robot")), el("span.satir-yazi", el("b", k.baslik || k.ad), el("small", k.ad)), el("span.satir-son", el("span", zaman(k.zaman)), el("small" + (k.durum === "bitti" ? "" : ".olumsuz"), DURUM[k.durum] || ""))))) : el(".bos", ikon("saat"), el("p", "Bir agent ya da akış çalıştırınca burada listelenir.")));
   const govde = el(".gecmis-detay", el("p.soluk", "Yükleniyor"));
   yukle(govde, async () => {
-    const k = await iste("api/kayit/" + encodeURIComponent(id)), iz = el("ol.iz"); izKur(iz, k.ogeler);
+    const k = await iste("api/kayit/" + encodeURIComponent(id)), iz = el("ol.iz"); izKur(iz, k.ogeler, { topla: k.tur !== "akis" });
     const devam = k.tur === "sohbet" && k.mesajlar.length && agentBul(k.hedef);
     govde.replaceChildren(ust(k.ad, `${new Date(k.zaman).toLocaleString("tr-TR")}, ${(k.sure / 1000).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} sn, ${k.token.toLocaleString("tr-TR")} token`,
       devam && dugme("Sohbete devam et", "ana", () => { durum.devam = k; location.hash = "#/agent/" + k.hedef; }, "sohbet"), k.tur === "akis" && akisBul(k.hedef) && dugme("Akışı aç", "ikincil", () => (location.hash = "#/akis/" + k.hedef), "akis"),
       ikonDugme("Çalışmayı sil", "cop", async () => { if (!(await eminMisin("Çalışma silinsin mi?", "Bu kayıt kalıcı olarak silinir."))) return; await iste("api/kayit/" + k.id, { method: "DELETE" }); durum.ben.kayitlar = durum.ben.kayitlar.filter((x) => x.id !== k.id); location.hash = "#/gecmis"; })), iz);
   });
-  return el(".sayfa", el("a.geri.yazili", { href: "#/gecmis" }, ikon("sol"), "Çalışmalar"), govde);
+  return el(".sayfa", el("a.geri.yazili", { href: "#/gecmis" }, ikon("sol"), "Son çalışmalar"), govde);
 }
 
 export function mcpSayfasi() {
   const adres = new URL("mcp", location.origin + "/").href, yer = el("div");
   const kod = (baslik, metin) => el(".kod", el("header", el("h3", baslik), ikonDugme("Kopyala", "kopya", async () => { try { await navigator.clipboard.writeText(metin); bildir("Kopyalandı."); } catch { bildir("Kopyalanamadı, metni seçerek kopyala."); } })), el("pre", metin));
-  const goster = (a) => yer.replaceChildren(a ? el("p.uyari-kutu", ikon("anahtar"), el("span", "Anahtar yalnızca şimdi görünür. Onu bilen herkes alanını değiştirebilir, kimseyle paylaşma.")) : "", kod("Claude Code", `claude mcp add --transport http studyo ${adres} --header "Authorization: Bearer ${a || "ANAHTARIN"}"`), kod("VS Code, .vscode/mcp.json", JSON.stringify({ servers: { studyo: { type: "http", url: adres, headers: { Authorization: `Bearer ${a || "ANAHTARIN"}` } } } }, null, 2)));
+  const goster = (a) => yer.replaceChildren(a ? el("p.uyari-kutu", ikon("anahtar"), el("span", "Anahtar yalnızca şimdi görünür. Bu anahtarı bilen herkes çalışma alanını değiştirebilir, kimseyle paylaşma.")) : "", kod("Claude Code", `claude mcp add --transport http studyo ${adres} --header "Authorization: Bearer ${a || "ANAHTARIN"}"`), kod("VS Code, .vscode/mcp.json", JSON.stringify({ servers: { studyo: { type: "http", url: adres, headers: { Authorization: `Bearer ${a || "ANAHTARIN"}` } } } }, null, 2)));
   goster();
   const uret = async () => { if (durum.ben.mcpVar && !(await eminMisin("Yeni anahtar üretilsin mi?", "Eski anahtarla kurulan bağlantılar çalışmaz.", "Üret"))) return; try { const r = await iste("api/mcp-anahtar", { method: "POST", govde: {} }); durum.ben.mcpVar = true; goster(r.anahtar); bildir("Anahtar hazır."); } catch (e) { bildir(e.message); } };
-  return el(".sayfa", ust("MCP", "Alanının bir MCP sunucusu var. Yandaki asistan onun istemcilerinden biri; kendi bilgisayarındaki bir agent da aynı araçlarla bu ekranı değiştirebilir.", dugme(durum.ben.mcpVar ? "Yeni anahtar üret" : "Anahtar üret", "ana", uret, "anahtar")),
-    el(".mcp-sema", [["sihir", "İstemci", "Arayüz asistanı, Claude Code, VS Code"], ["fis", "MCP sunucusu", "Araç listesini verir, çağrıyı denetler"], ["palet", "Senin alanın", "Tema, sayfalar, agent'lar, akışlar"]].map(([i, b, a]) => el("div", el("span.karo.buyuk", ikon(i)), el("b", b), el("small", a)))),
+  return el(".sayfa", ust("MCP", "Arayüz asistanı bu ekranı MCP araçlarıyla değiştirir. Claude Code ya da VS Code'u bağlarsan onlar da aynı araçları kullanabilir.", dugme(durum.ben.mcpVar ? "Yeni anahtar üret" : "Anahtar üret", "ana", uret, "anahtar")),
+    el(".mcp-sema", [["sihir", "İstemci", "Arayüz asistanı, Claude Code, VS Code"], ["fis", "MCP sunucusu", "Araçları listeler, her isteği denetler"], ["palet", "Çalışma alanın", "Tema, sayfalar, agent'lar, akışlar"]].map(([i, b, a]) => el("div", el("span.karo.buyuk", ikon(i)), el("b", b), el("small", a)))),
     yer, el("h2.ara", `Araçlar (${durum.sozluk.komutlar.length})`), el(".komutlar", durum.sozluk.komutlar.map((k) => el("div", el("b", k.ad), el("p", k.aciklama), k.siler && el("small", "Asistan önce sana sorar")))));
 }
 

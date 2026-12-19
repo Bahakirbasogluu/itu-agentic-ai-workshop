@@ -102,6 +102,13 @@ test("komutlar: geçersiz istek alanı bozmaz, geri alma eski hali getirir", () 
   assert.equal(({}).polluted, undefined); assert.ok(JSON.stringify(ARACLAR.map((a) => a.sema)).match(/"pattern":"[^"]*\\\\p\{/) === null, "modelin kabul etmediği desen");
 });
 
+test("ilk sürümde açılan hesap yeni ana sayfaya geçer, kendi panelleri kalır", async () => {
+  const { uyarla } = await import("../kopru/komutlar.mjs"), k = alan("baha"); assert.equal(k.arayuz.baslik, "Merhaba, Baha"); assert.equal(yeniAlan("ışık").arayuz.baslik, "Merhaba, Işık"); assert.equal(yeniAlan("inci").arayuz.baslik, "Merhaba, İnci");
+  delete k.arayuz.surum; k.arayuz.baslik = "baha alanı"; k.arayuz.sayfalar[0].paneller = [{ id: "1", tur: "gorevler", baslik: "Bugün yapılacaklar" }, { id: "2", tur: "not", baslik: "Notum", metin: "x" }, { id: "3", tur: "calismalar", baslik: "Son çalışmalar" }];
+  uyarla(k); assert.equal(k.arayuz.baslik, "Merhaba, Baha"); assert.deepEqual(k.arayuz.sayfalar[0].paneller.map((p) => p.id), ["2"]);
+  k.arayuz.baslik = "Benim"; uyarla(k); assert.equal(k.arayuz.baslik, "Benim");
+});
+
 test("vitrin: ekip ve akış kopyalanır, başkasının paylaşımı silinemez", async () => {
   const o = await kur(); try {
     const a = new Kisi(o.adres), b = new Kisi(o.adres), e = new Kisi(o.adres); await a.kaydol("ali"); await b.kaydol("veli"); await e.kaydol("hoca", "egitmen-kodu-1");

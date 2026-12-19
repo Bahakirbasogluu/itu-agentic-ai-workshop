@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { depoAc, esit, parolaDogru, parolaKur, rastgele } from "./depo.mjs";
-import { IKONLAR, KUTUPHANE, KomutHatasi, ARACLAR, komutCalistir, paketAc, paketle, yeniAlan } from "./komutlar.mjs";
+import { IKONLAR, KUTUPHANE, KomutHatasi, ARACLAR, komutCalistir, paketAc, paketle, uyarla, yeniAlan } from "./komutlar.mjs";
 import { mcpIstegi } from "./mcp.mjs";
 
 const KOK = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -61,6 +61,7 @@ const AD = /^[\p{L}\d][\p{L}\d_.-]{2,23}$/u;
 export async function sunucuKur(ayar, { simdi = Date.now } = {}) {
   const depo = await depoAc(ayar.klasor), ortak = depo.ortak, denemeler = new Map();
   let pencere = [];
+  for (const k of depo.kisiler.values()) uyarla(k);
   const kodDogru = (b) => esit(String(b || "").replace(/^Bearer\s+/i, "").trim().toUpperCase(), ayar.kod.toUpperCase());
   const acik = () => simdi() <= ayar.bitis && ortak.kullanilan < ayar.toplam;
 
