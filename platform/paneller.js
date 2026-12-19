@@ -1,10 +1,10 @@
 /* Kişisel sayfalar ve paneller. Panellerin tamamı veriyle tanımlanır; asistan da buradaki türleri kullanır. */
-import { agentBul, akisBul, alan, bildir, doldur, dugme, durum, el, eminMisin, ikon, ikonDugme, kayitYaz, komut, tercih, yeniKimlik, zaman } from "./ortak.js";
+import { agentBul, akisBul, alan, avatar, bildir, doldur, dugme, durum, el, eminMisin, fazlaMenu, ikon, kayitYaz, komut, tercih, yeniKimlik, zaman } from "./ortak.js";
 import { agentCalistir, hedefSec } from "./motor.js";
 import { agentSohbeti, akisKos, izKur, sonucKarti, sorKur, yazKutusu } from "./sohbet.js";
 
 const bosPanel = (metin) => el("p.soluk", metin);
-const satir = (href, i, baslik, alt, son) => el("a.satir", { href }, el("span.karo", ikon(i)), el("span.satir-yazi", el("b", baslik), alt && el("small", alt)), son && el("span.satir-son", son));
+const satir = (href, i, baslik, alt, son) => el("a.satir", { href }, avatar(typeof i === "string" ? { ikon: i } : i), el("span.satir-yazi", el("b", baslik), alt && el("small", alt)), son && el("span.satir-son", son));
 
 export const ADIMLAR = [
   ["agent_calistir", "Hazır bir agent'ı çalıştır", "Sipariş asistanı, \"Tarihi eksik talep\" görevi", "#/agent/lojistik"],
@@ -26,9 +26,9 @@ const ICERIK = {
     return el("dl.grafik", p.veriler.map((v) => { const c = el("i"); c.style.width = (Math.abs(v.deger) / en) * 100 + "%"; return el("div", el("dt", v.ad), el("dd", el("span.cubuk", c), el("b", v.deger.toLocaleString("tr-TR") + (p.birim ? " " + p.birim : "")))); }));
   },
   baglanti: (p) => el("ul.panel-baglanti", p.baglantilar.map((b) => el("li", el("a", { href: /^https:\/\//.test(b.url) ? b.url : null, target: "_blank", rel: "noopener noreferrer" }, b.ad)))),
-  agentlar: () => durum.ben.agentlar.slice(0, 5).map((a) => satir("#/agent/" + a.id, a.ikon, a.ad, a.aciklama)),
-  akislar: () => (durum.ben.akislar.length ? durum.ben.akislar.slice(0, 5).map((a) => satir("#/akis/" + a.id, a.ikon, a.ad, a.aciklama)) : bosPanel("Henüz akışın yok.")),
-  calismalar: () => (durum.ben.kayitlar.length ? durum.ben.kayitlar.slice(0, 5).map((k) => satir("#/gecmis/" + k.id, k.tur === "akis" ? "akis" : k.tur === "asistan" ? "sihir" : agentBul(k.hedef)?.ikon || "robot", k.baslik || k.ad, k.ad, zaman(k.zaman))) : bosPanel("Bir agent ya da akış çalıştırınca burada görünür.")),
+  agentlar: () => durum.ben.agentlar.slice(0, 5).map((a) => satir("#/agent/" + a.id, a, a.ad, a.aciklama)),
+  akislar: () => (durum.ben.akislar.length ? durum.ben.akislar.slice(0, 5).map((a) => satir("#/akis/" + a.id, a, a.ad, a.aciklama)) : bosPanel("Henüz akışın yok.")),
+  calismalar: () => (durum.ben.kayitlar.length ? durum.ben.kayitlar.slice(0, 5).map((k) => satir("#/gecmis/" + k.id, k.tur === "akis" ? akisBul(k.hedef) || "akis" : k.tur === "asistan" ? "sihir" : agentBul(k.hedef) || "robot", k.baslik || k.ad, k.ad, zaman(k.zaman))) : bosPanel("Bir agent ya da akış çalıştırınca burada görünür.")),
   gorevler: adimListesi,
   sohbet(p) { const s = agentSohbeti(p.agent); return s ? s.kok : bosPanel("Bu panelin agent'ı silinmiş. Asistandan başka bir agent bağlamasını isteyebilirsin."); },
   form,
@@ -93,7 +93,7 @@ const OTOMATIK_ONERI = [
 ];
 function anaSayfa(s, agentaYaz) {
   const kayitli = tercih.al("kime"); let kime = kayitli === "asistan" || agentBul(kayitli) ? kayitli : "otomatik", yonlendiriyor = false; const oneri = el(".oneriler");
-  const sec = el("select", { "aria-label": "Kime yazıyorsun?", onchange: (e) => { kime = e.target.value; tercih.yaz("kime", kime); ciz(); } }, el("option", { value: "otomatik", selected: kime === "otomatik" }, "Otomatik seç"), el("option", { value: "asistan", selected: kime === "asistan" }, "Arayüz asistanı"), el("optgroup", { label: "Agent'ların" }, durum.ben.agentlar.map((a) => el("option", { value: a.id, selected: a.id === kime }, a.ad))));
+  const sec = el("select", { "aria-label": "Kime yazıyorsun?", onchange: (e) => { kime = e.target.value; tercih.yaz("kime", kime); ciz(true); } }, el("option", { value: "otomatik", selected: kime === "otomatik" }, "Otomatik seç"), el("option", { value: "asistan", selected: kime === "asistan" }, "Arayüz asistanı"), el("optgroup", { label: "Agent'ların" }, durum.ben.agentlar.map((a) => el("option", { value: a.id, selected: a.id === kime }, a.ad))));
   const gonder = (hedef, m, baslik) => (hedef === "asistan" ? asistanaYaz(m) : agentaYaz(hedef, m, baslik));
   async function otomatik(m, baslik) {
     yonlendiriyor = true; kutu.mesgul(true); kutu.kok.classList.add("yonlendiriyor");
@@ -104,7 +104,7 @@ function anaSayfa(s, agentaYaz) {
   }
   const yolla = (m, baslik, hedef) => { if (yonlendiriyor) return false; if (hedef || kime !== "otomatik") gonder(hedef || kime, m, baslik); else otomatik(m, baslik); return true; };
   const kutu = yazKutusu({ ipucu: "Ne yapmak istersin?", sol: el("label.kime", el("span", "Kime:"), sec), yolla: (m) => yolla(m), durdur: () => {} });
-  function ciz() { oneri.replaceChildren(...(kime === "otomatik" ? OTOMATIK_ONERI.filter((o) => o.hedef === "asistan" || agentBul(o.hedef)) : kime === "asistan" ? ASISTAN_ONERI : agentBul(kime).gorevler).map((o) => dugme(o.ad, "oneri", () => yolla(o.metin, o.ad, o.hedef)))); }
+  function ciz(gecis) { if (gecis) { oneri.classList.remove("gir"); void oneri.offsetWidth; oneri.classList.add("gir"); } oneri.replaceChildren(...(kime === "otomatik" ? OTOMATIK_ONERI.filter((o) => o.hedef === "asistan" || agentBul(o.hedef)) : kime === "asistan" ? ASISTAN_ONERI : agentBul(kime).gorevler).map((o) => dugme(o.ad, "oneri", () => yolla(o.metin, o.ad, o.hedef)))); }
   ciz();
   const biten = ADIMLAR.filter(([i]) => durum.ben.ilerleme[i]).length, siradaki = ADIMLAR.find(([i]) => !durum.ben.ilerleme[i]);
   const cubuk = el("i"); cubuk.style.width = (biten / ADIMLAR.length) * 100 + "%";
@@ -115,6 +115,6 @@ export function sayfaCiz(id, agentaYaz) {
   const s = durum.ben.arayuz.sayfalar.find((x) => x.id === id) || durum.ben.arayuz.sayfalar[0]; if (s.id === "ana") return anaSayfa(s, agentaYaz);
   const kok = el(".sayfa", el("header.sayfa-ust", el("div", el("h1", s.ad), s.aciklama && el("p", s.aciklama))),
     s.paneller.length ? el(".paneller", s.paneller.map((p, i) => panel(p, s, i))) : el(".bos", ikon("sihir"), el("p", "Bu sayfa henüz boş. Asistana burada ne görmek istediğini yaz.")));
-  kok.eylem = [dugme("Panel ekle", "ikincil", () => asistanaYaz(`"${s.ad}" sayfasına şu paneli ekle: `, true), "arti"), ikonDugme("Sayfayı sil", "cop", async () => { if (await eminMisin("Sayfa silinsin mi?", `"${s.ad}" sayfası panelleriyle birlikte silinir.`)) komut("sayfa_sil", { sayfa: s.id }); })];
+  kok.eylem = [dugme("Panel ekle", "ikincil", () => asistanaYaz(`"${s.ad}" sayfasına şu paneli ekle: `, true), "arti"), fazlaMenu([["Sayfayı sil", "cop", async () => { if (await eminMisin("Sayfa silinsin mi?", `"${s.ad}" sayfası panelleriyle birlikte silinir.`)) komut("sayfa_sil", { sayfa: s.id }); }, true]])];
   return kok;
 }

@@ -1,5 +1,6 @@
 /* Vitrin, geçmiş, MCP bağlantısı ve eğitmen ekranı. */
-import { agentBul, akisBul, alan, benYaz, bildir, dugme, durum, el, eminMisin, ikon, ikonDugme, iste, pencere, yay, zaman } from "./ortak.js";
+import { agentBul, akisBul, alan, avatar, benYaz, bildir, dugme, durum, el, eminMisin, ikon, ikonDugme, iskelet, iste, pencere, yay, zaman } from "./ortak.js";
+import { LOGOLAR } from "./ikonlar.js";
 import { izKur } from "./sohbet.js";
 import { ADIMLAR } from "./paneller.js";
 
@@ -7,13 +8,13 @@ const yukle = (kap, is) => { is().catch((e) => kap.replaceChildren(el("p.uyari",
 const ust = (b, a, ...d) => el("header.sayfa-ust", el("div", el("h1", b), a && el("p", a)), d.length > 0 && el(".dugmeler", d));
 
 export function vitrin() {
-  const liste = el(".vitrin-izgara", el("p.soluk", "Yükleniyor")), kok = el(".sayfa", ust("Vitrin", "Sınıfta paylaşılan agent'lar ve akışlar. Beğendiğini kopyala, kendine göre değiştir."), liste);
+  const liste = el(".vitrin-izgara", iskelet(3, "kart")), kok = el(".sayfa", ust("Vitrin", "Sınıfta paylaşılan agent'lar ve akışlar. Beğendiğini kopyala, kendine göre değiştir."), liste);
   const ciz = async () => {
     const l = await iste("api/vitrin"); if (!l.length) return liste.replaceChildren(el(".bos", ikon("vitrin"), el("p", "Henüz paylaşım yok. Bir agent'ı ya da akışı açıp paylaş simgesine bas.")));
     const kopyala = (v) => async () => { try { const r = await iste("api/vitrin/" + v.id, { method: "POST", govde: {} }); benYaz(r.ben); location.hash = "#/" + r.hedef.replace(":", "/"); bildir("Kopyalandı, artık senin."); } catch (e) { bildir(e.message); } };
     const kendi = (v) => { const [t, i] = (v.hedef || "").split(":"); return (t === "akis" ? akisBul(i) : agentBul(i)) && "#/" + t + "/" + i; };
     const kaldir = (v) => ikonDugme("Vitrinden kaldır", "cop", async () => { if (!(await eminMisin("Vitrinden kaldırılsın mı?", `"${v.ad}" artık sınıfta görünmez. Kopyalayanların kopyası kalır.`, "Kaldır"))) return; await iste("api/vitrin/" + v.id, { method: "DELETE" }).catch((e) => bildir(e.message)); ciz(); });
-    liste.replaceChildren(...l.map((v) => el("article.vitrin-kart" + (v.benim ? ".benim" : ""), el("span.karo.buyuk", ikon(v.ikon)), el("div", el("h2", v.ad, v.benim && el("span.rozet", "Senin paylaşımın")), el("small", `${v.sahip}, ${v.tur === "akis" ? "akış" : v.agentlar.length > 1 ? "agent ekibi" : "agent"}, ${zaman(v.zaman)}${v.kopya ? `, ${v.kopya} kez kopyalandı` : ""}`), el("p", v.aciklama), el("p.soluk", v.adimlar ? "Adımlar: " + v.adimlar.join(", ") : v.agentlar.length > 1 ? "Ekip: " + v.agentlar.slice(1).map((a) => a.ad).join(", ") : v.agentlar[0]?.araclar.length ? "Araçlar: " + v.agentlar[0].araclar.join(", ") : "Araç kullanmıyor"), v.benim && el("p.soluk", "Sınıftaki herkes bunu kendi alanına kopyalayabilir.")),
+    liste.replaceChildren(...l.map((v) => el("article.vitrin-kart.gir" + (v.benim ? ".benim" : ""), avatar(v, "buyuk"), el("div", el("h2", v.ad, v.benim && el("span.rozet", "Senin paylaşımın")), el("small", `${v.sahip}, ${v.tur === "akis" ? "akış" : v.agentlar.length > 1 ? "agent ekibi" : "agent"}, ${zaman(v.zaman)}${v.kopya ? `, ${v.kopya} kez kopyalandı` : ""}`), el("p", v.aciklama), el("p.soluk", v.adimlar ? "Adımlar: " + v.adimlar.join(", ") : v.agentlar.length > 1 ? "Ekip: " + v.agentlar.slice(1).map((a) => a.ad).join(", ") : v.agentlar[0]?.araclar.length ? "Araçlar: " + v.agentlar[0].araclar.join(", ") : "Araç kullanmıyor"), v.benim && el("p.soluk", "Sınıftaki herkes bunu kendi alanına kopyalayabilir.")),
       el(".dugmeler", v.benim ? kendi(v) && el("a.ikincil", { href: kendi(v) }, ikon("sag"), el("span", "Aç")) : dugme("Kendime kopyala", "ana", kopyala(v), "kopya"), (v.benim || durum.ben.rol === "egitmen") && kaldir(v)))));
   };
   return yukle(kok, ciz) && kok;
@@ -21,8 +22,8 @@ export function vitrin() {
 
 const DURUM = { bitti: "bitti", red: "reddedildi", durdu: "durduruldu", hata: "hata" };
 export function gecmis(id) {
-  if (!id) return el(".sayfa", ust("Son çalışmalar", "Son 40 sohbetin ve akışın. Yalnızca sen görürsün."), durum.ben.kayitlar.length ? el(".gecmis", durum.ben.kayitlar.map((k) => el("a.satir", { href: "#/gecmis/" + k.id }, el("span.karo", ikon(k.tur === "akis" ? "akis" : k.tur === "asistan" ? "sihir" : agentBul(k.hedef)?.ikon || "robot")), el("span.satir-yazi", el("b", k.baslik || k.ad), el("small", k.ad)), el("span.satir-son", el("span", zaman(k.zaman)), el("small" + (k.durum === "bitti" ? "" : ".olumsuz"), DURUM[k.durum] || ""))))) : el(".bos", ikon("saat"), el("p", "Bir agent ya da akış çalıştırınca burada listelenir.")));
-  const govde = el(".gecmis-detay", el("p.soluk", "Yükleniyor"));
+  if (!id) return el(".sayfa", ust("Son çalışmalar", "Son 40 sohbetin ve akışın. Yalnızca sen görürsün."), durum.ben.kayitlar.length ? el(".gecmis", durum.ben.kayitlar.map((k) => el("a.satir", { href: "#/gecmis/" + k.id }, avatar(k.tur === "asistan" ? { ikon: "sihir" } : k.tur === "akis" ? akisBul(k.hedef) || { ikon: "akis" } : agentBul(k.hedef)), el("span.satir-yazi", el("b", k.baslik || k.ad), el("small", k.ad)), el("span.satir-son", el("span", zaman(k.zaman)), el("small" + (k.durum === "bitti" ? "" : ".olumsuz"), DURUM[k.durum] || ""))))) : el(".bos", ikon("saat"), el("p", "Bir agent ya da akış çalıştırınca burada listelenir.")));
+  const govde = el(".gecmis-detay", iskelet(4));
   yukle(govde, async () => {
     const k = await iste("api/kayit/" + encodeURIComponent(id)), iz = el("ol.iz"); izKur(iz, k.ogeler, { topla: k.tur !== "akis" });
     const devam = k.tur === "sohbet" && k.mesajlar.length && agentBul(k.hedef);
@@ -33,19 +34,44 @@ export function gecmis(id) {
   return el(".sayfa", el("a.geri.yazili", { href: "#/gecmis" }, ikon("sol"), "Son çalışmalar"), govde);
 }
 
+/* MCP: kişiye özel adres ve istemciye tek tıkla bağlanma. Adres anahtarı içerir, sunucuda yalnızca özeti durur. */
+function logo(ad) {
+  const [renk, d] = LOGOLAR[ad], N = "http://www.w3.org/2000/svg", s = document.createElementNS(N, "svg"), p = document.createElementNS(N, "path");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "logo"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", d); p.setAttribute("fill", renk || "currentColor"); s.append(p); return s;
+}
 export function mcpSayfasi() {
-  const adres = new URL("mcp", location.origin + "/").href, yer = el("div");
-  const kod = (baslik, metin) => el(".kod", el("header", el("h3", baslik), ikonDugme("Kopyala", "kopya", async () => { try { await navigator.clipboard.writeText(metin); bildir("Kopyalandı."); } catch { bildir("Kopyalanamadı, metni seçerek kopyala."); } })), el("pre", metin));
-  const goster = (a) => yer.replaceChildren(a ? el("p.uyari-kutu", ikon("anahtar"), el("span", "Anahtar yalnızca şimdi görünür. Bu anahtarı bilen herkes çalışma alanını değiştirebilir, kimseyle paylaşma.")) : "", kod("Claude Code", `claude mcp add --transport http studyo ${adres} --header "Authorization: Bearer ${a || "ANAHTARIN"}"`), kod("VS Code, .vscode/mcp.json", JSON.stringify({ servers: { studyo: { type: "http", url: adres, headers: { Authorization: `Bearer ${a || "ANAHTARIN"}` } } } }, null, 2)));
-  goster();
-  const uret = async () => { if (durum.ben.mcpVar && !(await eminMisin("Yeni anahtar üretilsin mi?", "Eski anahtarla kurulan bağlantılar çalışmaz.", "Üret"))) return; try { const r = await iste("api/mcp-anahtar", { method: "POST", govde: {} }); durum.ben.mcpVar = true; goster(r.anahtar); bildir("Anahtar hazır."); } catch (e) { bildir(e.message); } };
-  return el(".sayfa", ust("MCP", "Arayüz asistanı bu ekranı MCP araçlarıyla değiştirir. Claude Code ya da VS Code'u bağlarsan onlar da aynı araçları kullanabilir.", dugme(durum.ben.mcpVar ? "Yeni anahtar üret" : "Anahtar üret", "ana", uret, "anahtar")),
-    el(".mcp-sema", [["sihir", "İstemci", "Arayüz asistanı, Claude Code, VS Code"], ["fis", "MCP sunucusu", "Araçları listeler, her isteği denetler"], ["palet", "Çalışma alanın", "Tema, sayfalar, agent'lar, akışlar"]].map(([i, b, a]) => el("div", el("span.karo.buyuk", ikon(i)), el("b", b), el("small", a)))),
-    yer, el("h2.ara", `Araçlar (${durum.sozluk.komutlar.length})`), el(".komutlar", durum.sozluk.komutlar.map((k) => el("div", el("b", k.ad), el("p", k.aciklama), k.siler && el("small", "Asistan önce sana sorar")))));
+  const temel = new URL("mcp", location.origin + "/").href, adresYeri = el(".mcp-adres"), istemciler = el(".istemciler");
+  let anahtar = null;
+  const kopyala = async (metin, mesaj) => { try { await navigator.clipboard.writeText(metin); bildir(mesaj); } catch { bildir("Kopyalanamadı, metni seçerek kopyala."); } };
+  const ISTEMCI = [
+    ["claude", "Claude", "claude.ai ve Claude masaüstü. Bağlayıcılar sayfasında Ekle, sonra Özel bağlayıcı ekle'yi seç ve adresi yapıştır.", (a) => el("a.ana-dugme", { href: "https://claude.ai/customize/connectors", target: "_blank", rel: "noopener noreferrer", onclick: () => kopyala(a, "Adres kopyalandı. Claude'da Özel bağlayıcı ekle'ye yapıştır.") }, el("span", "Adresi kopyala, Claude'u aç"))],
+    ["claude", "Claude Code", "Terminalde bu komutu çalıştır, sonra Claude'a stüdyoda ne değişsin istediğini yaz.", (a) => dugme("Komutu kopyala", "ikincil", () => kopyala(`claude mcp add --transport http studyo ${a}`, "Komut kopyalandı. Terminalde çalıştır."), "kopya")],
+    ["vscode", "VS Code", "GitHub Copilot sohbetinde, agent modunda stüdyonun araçları görünür.", (a) => el("a.ikincil", { href: "vscode:mcp/install?" + encodeURIComponent(JSON.stringify({ name: "studyo", type: "http", url: a })) }, el("span", "VS Code'a ekle"))],
+    ["cursor", "Cursor", "Cursor açılır ve sunucuyu eklemek için onay ister.", (a) => el("a.ikincil", { href: "cursor://anysphere.cursor-deeplink/mcp/install?name=studyo&config=" + encodeURIComponent(btoa(JSON.stringify({ url: a }))) }, el("span", "Cursor'a ekle"))],
+  ];
+  function ciz(yeni) {
+    const a = anahtar && `${temel}/${anahtar}`;
+    adresYeri.replaceChildren(...(a
+      ? [el(".adres-satir", el("code", a), ikonDugme("Adresi kopyala", "kopya", () => kopyala(a, "Adres kopyalandı."))), el("p.soluk", "Adres yalnızca şimdi görünür. Bilen herkes çalışma alanını değiştirebilir, kimseyle paylaşma."), dugme("Yeni adres oluştur", "baglanti", uret)]
+      : [el("p", durum.ben.mcpVar ? "Daha önce bir adres oluşturdun. Güvenlik için saklanmadığından görünmüyor; yenisini oluşturursan eskisi çalışmaz." : "Bağlanmak için önce sana özel bir adres oluştur."), dugme(durum.ben.mcpVar ? "Yeni adres oluştur" : "Adres oluştur", "ana", uret, "anahtar")]));
+    if (yeni) { adresYeri.classList.remove("gir"); void adresYeri.offsetWidth; adresYeri.classList.add("gir"); }
+    istemciler.classList.toggle("pasif", !a);
+    istemciler.replaceChildren(...ISTEMCI.map(([l, ad, aciklama, eylem]) => el("article.istemci", el(".istemci-ust", el("span.logo-kap", logo(l)), el("b", ad)), el("p", aciklama), a ? eylem(a) : el("button.ikincil", { type: "button", disabled: true }, "Önce adres oluştur"))));
+  }
+  async function uret() {
+    if (durum.ben.mcpVar && !(await eminMisin("Yeni adres oluşturulsun mu?", "Eski adresle kurulan bağlantılar çalışmaz.", "Oluştur"))) return;
+    try { anahtar = (await iste("api/mcp-anahtar", { method: "POST", govde: {} })).anahtar; durum.ben.mcpVar = true; ciz(true); bildir("Adresin hazır."); } catch (e) { bildir(e.message); }
+  }
+  ciz();
+  const araclar = el("details.arac-grup", el("summary", "Sunucunun araçları", el("small", String(durum.sozluk.komutlar.length))), el(".komutlar", durum.sozluk.komutlar.map((k) => el("div", el("b", k.ad), el("p", k.aciklama), k.siler && el("small", "Asistan önce sana sorar")))));
+  return el(".sayfa.mcp", ust("MCP ile bağlan", "Arayüz asistanı bu ekranı MCP araçlarıyla değiştirir. Claude, VS Code ya da Cursor'u bağlarsan onlar da aynı araçlarla senin alanında çalışır."),
+    el("section.mcp-adim", el("h2", el("span.adim-no", "1"), "Kişisel adresin"), adresYeri),
+    el("section.mcp-adim", el("h2", el("span.adim-no", "2"), "Kullandığın uygulamayı seç"), istemciler),
+    el("section.mcp-adim", el("h2", "Nasıl çalışır?"), el(".mcp-sema", [["sihir", "İstemci", "Arayüz asistanı, Claude, VS Code"], ["fis", "MCP sunucusu", "Araçları listeler, her isteği denetler"], ["palet", "Çalışma alanın", "Tema, sayfalar, agent'lar, akışlar"]].map(([i, b, a]) => el("div", el("span.karo.buyuk", ikon(i)), el("b", b), el("small", a))))), araclar);
 }
 
 export function sinif() {
-  const kok = el(".sayfa"), say = el(".sinif-ozet"), tablo = el(".tablo-kap"), metin = el("input", { maxlength: 240, placeholder: "Herkesin ekranında görünür", value: durum.canli.duyuru?.metin || "" });
+  const kok = el(".sayfa"), say = el(".sinif-ozet", iskelet(2)), tablo = el(".tablo-kap"), metin = el("input", { maxlength: 240, placeholder: "Herkesin ekranında görünür", value: durum.canli.duyuru?.metin || "" });
   const yolla = async (yol, govde) => { try { const r = await iste("api/sinif/" + yol, { method: "POST", govde }); await ciz(); yay("durum"); return r; } catch (e) { bildir(e.message); } };
   const durdurDugme = el("button.ikincil", { type: "button" });
   async function ciz() {

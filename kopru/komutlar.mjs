@@ -25,7 +25,7 @@ const ikon = { type: "string", enum: IKONLAR, description: "İkon adı" };
 const TEMA = {
   mod: { type: "string", enum: ["acik", "koyu"], description: "Açık ya da koyu görünüm" },
   vurgu: M("Vurgu rengi, #RRGGBB", 7, { pattern: "^#[0-9a-fA-F]{6}$" }),
-  zemin: M("Sayfa zemini, #RRGGBB. Boş metin verilirse moda göre varsayılan kullanılır.", 7, { pattern: "^(#[0-9a-fA-F]{6})?$" }),
+  zemin: M("Sayfa zemini, #RRGGBB. Görünüm için bir renk adı söylenirse (gece mavisi, krem, pembe gibi) bu alan da verilmeli, yoksa zemin gri ya da beyaz kalır. Boş metin varsayılana döndürür.", 7, { pattern: "^(#[0-9a-fA-F]{6})?$" }),
   yazi_tipi: { type: "string", enum: ["afis", "serif", "yuvarlak", "daktilo"], description: "Yazı tipi" },
   kose: { type: "string", enum: ["keskin", "yumusak", "yuvarlak"], description: "Köşe biçimi" },
   yogunluk: { type: "string", enum: ["rahat", "sik"], description: "Boşluk miktarı" },

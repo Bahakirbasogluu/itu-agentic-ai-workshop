@@ -1,12 +1,12 @@
 /* Ortak parçalar: öğe kurma, ikon, sunucu istekleri, tema ve durum.
    Kullanıcıdan ya da modelden gelen her metin textContent ile yazılır; HTML olarak yorumlanmaz. */
-import { YOLLAR } from "./ikonlar.js";
+import { ARAC_IKON, IKON_RENK, YOLLAR } from "./ikonlar.js";
 
 /* Safari 17.4'ten eski tarayıcılarda yok; yoksa Agent'lar sayfası açılmıyordu. */
 Map.groupBy ||= (l, f) => { const m = new Map(); for (const x of l) { const k = f(x); m.has(k) ? m.get(k).push(x) : m.set(k, [x]); } return m; };
 
-/* Sağdaki tek panel: asistan her zaman orada, açık ekran kendi sekmelerini ekler (agent ayarları, akışı çalıştır ve düzenle).
-   uygulama.js doldurur; ekranlar yalnızca bunu çağırır. */
+/* Sağdaki tek panel. Varsayılan içeriği asistandır; açık ekranın içerikleri (agent ayarları, akışı çalıştır ve düzenle)
+   yalnızca kişi düğmeye basınca gelir ve kapanınca panel önceki haline döner. uygulama.js doldurur. */
 export const yan = { ac: (sekme) => {}, kapat: () => {}, degistir: (sekme) => {}, acik: (sekme) => false };
 
 export const $ = (s, k = document) => k.querySelector(s);
@@ -32,6 +32,49 @@ export function ikon(ad, sinif = "") {
 }
 export const dugme = (yazi, sinif, onclick, i) => el("button" + (sinif ? "." + sinif : ""), { type: "button", onclick }, i && ikon(i), yazi && el("span", yazi));
 export const ikonDugme = (ad, i, onclick, sinif = "simge") => el("button." + sinif, { type: "button", onclick, "aria-label": ad, title: ad }, ikon(i));
+/* Agent, akış adımı ve araç simgesi: simgenin renginde karo, üstünde beyaz simge. */
+export function avatar(o, sinif = "") {
+  const i = o?.ikon || "robot";
+  return el("span.karo.renkli" + (sinif ? "." + sinif : ""), { "data-renk": IKON_RENK[i] || "mor" }, ikon(i));
+}
+export const aracAvatar = (ad, sinif) => avatar({ ikon: ARAC_IKON[ad] || "alet" }, sinif);
+/* Sık kullanılmayan eylemler (paylaş, sil) üst çubukta yer kaplamasın. ogeler: [yazı, ikon, iş, tehlikeli mi] */
+export const fazlaMenu = (ogeler, ad = "Diğer seçenekler") => el("details.menu.fazla", el("summary", { "aria-label": ad, title: ad }, ikon("fazla")), el(".menu-liste", ogeler.filter(Boolean).map(([y, i, f, t]) => el("button" + (t ? ".tehlikeli" : ""), { type: "button", onclick: (e) => { e.currentTarget.closest("details").removeAttribute("open"); f(); } }, ikon(i), el("span", y)))));
+export const iskelet = (n = 3, sinif = "") => Array.from({ length: n }, () => el(".iskelet" + (sinif ? "." + sinif : ""), { "aria-hidden": "true" }));
+
+/* ---- hareket ---- */
+export const azHareket = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* Sayfanın tamamını etkileyen değişiklikler (tema, ilk mesaj) ekran görüntüleri arasında yumuşak geçişle olur.
+   Dönen söz değişiklik uygulanınca çözülür; bitince() animasyon bittiğinde çağrılır. */
+export function gecisle(f, bitince) {
+  if (!document.startViewTransition || azHareket() || document.hidden) { f(); bitince?.(); return Promise.resolve(); }
+  try { const v = document.startViewTransition(f); v.finished.finally(() => bitince?.()).catch(() => {}); return v.updateCallbackDone.catch(() => {}); }
+  catch { f(); bitince?.(); return Promise.resolve(); }
+}
+/* Öğeyi solup küçülerek kaldırır. */
+export function cikar(e, sonra) {
+  if (!e?.isConnected || azHareket() || !e.animate) { e?.remove(); sonra?.(); return; }
+  const h = e.offsetHeight; e.style.overflow = "hidden"; e.style.pointerEvents = "none";
+  e.animate([{ opacity: 1, height: h + "px" }, { opacity: 0, height: "0px", marginTop: "0px", marginBottom: "0px", paddingTop: "0px", paddingBottom: "0px" }], { duration: 200, easing: "ease-in" }).finished.then(() => { e.remove(); sonra?.(); }, () => e.remove());
+}
+/* Açılır bölümler (details) yüksekliği kayarak açılıp kapanır. Menüler (details.menu) kendi animasyonunu kullanır. */
+export function detayDegistir(d, ac = !d.open) {
+  if (ac === d.open && !d.dataset.kapaniyor) return;
+  if (azHareket() || !d.animate || !d.isConnected) { d.open = ac; return; }
+  d.getAnimations().forEach((a) => a.cancel()); delete d.dataset.kapaniyor;
+  const bas = d.offsetHeight; if (ac) d.open = true;
+  const ozet = d.querySelector(":scope > summary"), son = ac ? d.offsetHeight : (ozet?.offsetHeight || 0) + (d.offsetHeight - d.clientHeight);
+  if (!ac) d.dataset.kapaniyor = "1";
+  d.style.overflow = "hidden";
+  const a = d.animate([{ height: bas + "px" }, { height: son + "px" }], { duration: Math.min(320, 160 + Math.abs(son - bas) / 4), easing: "cubic-bezier(.2,.7,.2,1)" });
+  a.onfinish = () => { d.style.overflow = ""; if (!ac) { d.open = false; delete d.dataset.kapaniyor; } };
+  a.oncancel = () => { d.style.overflow = ""; };
+}
+globalThis.document?.addEventListener("click", (e) => {
+  const s = e.target.closest("summary"), d = s?.parentElement;
+  if (!s || !(d instanceof HTMLDetailsElement) || d.matches(".menu") || e.target.closest("a,button:not(summary),input,select,textarea")) return;
+  e.preventDefault(); detayDegistir(d, !(d.open && !d.dataset.kapaniyor));
+});
 export const alan = (etiket, girdi, not) => el("label.alan", el("span", etiket), not && el("small", not), girdi);
 /* Tarayıcıda hatırlanan küçük tercihler: açık panel, panel genişliği gibi. */
 export const tercih = { al: (k, v = null) => { try { return localStorage.getItem("studyo-" + k) ?? v; } catch { return v; } }, yaz: (k, v) => { try { localStorage.setItem("studyo-" + k, v); } catch { /* gizli pencere */ } } };
@@ -50,7 +93,7 @@ export function bildir(metin, eylem) {
 export function pencere(baslik, govde, dugmeler = []) {
   return new Promise((coz) => {
     const d = el("dialog.pencere", { "aria-label": baslik, autofocus: true, tabindex: -1 });
-    const kapat = (v) => { d.close(); d.remove(); coz(v); };
+    const kapat = (v) => { coz(v); if (d.classList.contains("kapaniyor")) return; d.classList.add("kapaniyor"); setTimeout(() => { d.close(); d.remove(); }, azHareket() ? 0 : 160); };
     d.append(el("header", el("h2", baslik), ikonDugme("Kapat", "kapat", () => kapat(null))), el(".pencere-govde", govde));
     if (dugmeler.length) d.append(el("footer", dugmeler.map(([y, s, al]) => dugme(y, s, async () => { const v = al ? await al() : true; if (v !== undefined) kapat(v); }))));
     d.addEventListener("cancel", (e) => { e.preventDefault(); kapat(null); });
@@ -78,7 +121,12 @@ export const dinle = (ad, f) => (dinleyen[ad] ||= new Set()).add(f);
 export const yay = (ad, v) => dinleyen[ad]?.forEach((f) => f(v));
 export const agentBul = (id) => durum.ben?.agentlar.find((a) => a.id === id);
 export const akisBul = (id) => durum.ben?.akislar.find((a) => a.id === id);
-export function benYaz(ben, hedef) { durum.ben = ben; temaUygula(ben.arayuz.tema); yay("ben", hedef); }
+let sonTema = "";
+export function benYaz(ben, hedef) {
+  durum.ben = ben; const t = JSON.stringify(ben.arayuz.tema), degisti = sonTema && t !== sonTema; sonTema = t;
+  const uygula = () => { temaUygula(ben.arayuz.tema); yay("ben", hedef); };
+  if (degisti) gecisle(uygula); else uygula();
+}
 export const yenile = async (hedef) => benYaz(await iste("api/ben"), hedef);
 /* Arayüzdeki düğmeler de agent'ların kullandığı komutları kullanır. */
 export async function komut(ad, arg, sessiz) {
@@ -115,7 +163,7 @@ export function temaUygula(t) {
     "yazi-ailesi": `"${YAZI[t.yazi_tipi][0]}", "Helvetica Neue", Arial, sans-serif`,
   };
   const k = document.documentElement; for (const [a, v] of Object.entries(d)) k.style.setProperty("--" + a, v);
-  k.style.fontSize = t.yazi_boyu + "px"; k.style.colorScheme = koyu ? "dark" : "light"; Object.assign(k.dataset, { desen: t.desen, menu: t.menu_yeri, yazi: t.yazi_tipi });
+  k.style.fontSize = t.yazi_boyu + "px"; k.style.colorScheme = koyu ? "dark" : "light"; $("meta[name=theme-color]")?.setAttribute("content", d.yan); Object.assign(k.dataset, { desen: t.desen, menu: t.menu_yeri, yazi: t.yazi_tipi });
   if (!$(`link[data-yazi=${t.yazi_tipi}]`)) document.head.append(el("link", { rel: "stylesheet", "data-yazi": t.yazi_tipi, href: `https://fonts.googleapis.com/css2?family=${YAZI[t.yazi_tipi][1]}&display=swap` }));
 }
 

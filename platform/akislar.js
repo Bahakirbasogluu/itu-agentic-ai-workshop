@@ -1,6 +1,6 @@
 /* Akış listesi ve akış tuvali. Adımlar yukarıdan aşağı kendiliğinden yerleşir; artı düğmesi araya adım ekler. */
-import { agentBul, akisBul, alan, dugme, durum, el, eminMisin, ikon, ikonDugme, komut, pencere, telefon, yan } from "./ortak.js";
-import { ADIM_IKON, akisKos } from "./sohbet.js";
+import { agentBul, akisBul, alan, avatar, dugme, durum, el, eminMisin, fazlaMenu, ikon, ikonDugme, komut, pencere, telefon, yan } from "./ortak.js";
+import { ADIM_IKON, adimAvatar, akisKos } from "./sohbet.js";
 import { paylas } from "./agentlar.js";
 
 const W = 236, H = 74, GY = 58, GX = 40, SVG = "http://www.w3.org/2000/svg";
@@ -8,9 +8,9 @@ const TUR = { agent: ["Agent", "Bir agent'a görev verir"], kosul: ["Koşul", "E
 
 export function akisListesi(asistanaYaz) {
   const yeni = async () => { const r = await komut("akis_olustur", { ad: `Yeni akış ${durum.ben.akislar.length + 1}`, adimlar: [{ tur: "agent", ad: "İlk adım", agent: durum.ben.agentlar[0]?.id, metin: "{{girdi}}" }] }); if (r) location.hash = "#/" + r.hedef.replace(":", "/"); };
-  const mini = (l) => el("span.mini", l.map((a) => el("span.mini-adim" + (a.tur === "paralel" || a.tur === "kosul" ? ".dal" : ""), { title: a.ad }, ikon(a.tur === "agent" ? agentBul(a.agent)?.ikon || "robot" : ADIM_IKON[a.tur]))));
+  const mini = (l) => el("span.mini", l.map((a) => adimAvatar(a, "mini-adim")));
   return el(".sayfa", el("header.sayfa-ust", el("div", el("h1", "Akışlar"), el("p", "Agent'ları, koşulları ve onayları sıraya koy.")), el(".dugmeler", dugme("Asistana kurdur", "ana", () => asistanaYaz("Şu işi yapan bir akış kur: ", true), "sihir"), durum.ben.agentlar.length > 0 && dugme("Boş akış", "ikincil", yeni, "arti"))),
-    durum.ben.akislar.length ? el(".akis-listesi", durum.ben.akislar.map((a) => el("a.akis-kart", { href: "#/akis/" + a.id }, el("span", el("b", a.ad), el("p", a.aciklama)), mini(a.adimlar)))) : el(".bos", ikon("akis"), el("p", "Henüz akışın yok. Asistana yapılacak işi anlat ya da boş akışla başla.")));
+    durum.ben.akislar.length ? el(".akis-listesi", durum.ben.akislar.map((a) => el("a.akis-kart", { href: "#/akis/" + a.id }, avatar(a, "buyuk"), el("span.akis-kart-yazi", el("b", a.ad), el("p", a.aciklama)), mini(a.adimlar)))) : el(".bos", ikon("akis"), el("p", "Henüz akışın yok. Asistana yapılacak işi anlat ya da boş akışla başla.")));
 }
 
 const sade = (l) => l.map(({ id, evet, hayir, kollar, ...a }) => ({ ...a, ...(evet ? { evet: sade(evet), hayir: sade(hayir) } : {}), ...(kollar ? { kollar: kollar.map(sade) } : {}) }));
@@ -65,32 +65,46 @@ export function akisSayfasi(id, kayitGirdi) {
   const adVer = (t) => { const adlar = new Set(); gez(adimlar, (a) => adlar.add(a.ad.toLocaleLowerCase("tr"))); let n = 1, a = t; while (adlar.has(a.toLocaleLowerCase("tr"))) a = `${t} ${++n}`; return a; };
   async function ekle({ liste, sira, dal }) {
     if (kontrol) return; let tur;
-    await new Promise((coz) => { const p = pencere("Adım ekle", el(".secenekler", Object.entries(TUR).filter(([t]) => !dal || !["kosul", "paralel"].includes(t)).map(([t, [y, a]]) => el("button.secenek", { type: "button", onclick: (e) => { tur = t; e.currentTarget.closest("dialog").querySelector("header button").click(); } }, el("span.karo", ikon(ADIM_IKON[t])), el("span", el("b", y), el("small", a)))))); p.then(coz); });
+    await new Promise((coz) => { const p = pencere("Adım ekle", el(".secenekler", Object.entries(TUR).filter(([t]) => !dal || !["kosul", "paralel"].includes(t)).map(([t, [y, a]]) => el("button.secenek", { type: "button", onclick: (e) => { tur = t; e.currentTarget.closest("dialog").querySelector("header button").click(); } }, avatar({ ikon: ADIM_IKON[t] }), el("span", el("b", y), el("small", a)))))); p.then(coz); });
     if (!tur) return;
     const ag = durum.ben.agentlar[0]?.id, ad = adVer(TUR[tur][0] + " adımı"), y = { agent: { agent: ag, metin: sira ? "{{onceki}}" : "{{girdi}}" }, kosul: { kosul_turu: "yapay_zeka", deger: "Metin olumlu mu?", evet: [], hayir: [] }, onay: { metin: "Devam edilsin mi?" }, metin: { metin: "{{onceki}}" }, paralel: {} }[tur];
     if (tur === "paralel") y.kollar = [1, 2].map((n) => [{ tur: "agent", ad: adVer(`Kol ${n}`), agent: ag, metin: "{{onceki}}" }]);
     liste.splice(sira, 0, { tur, ad, ...y }); await kaydet(ad); duzCiz(); yan.ac("duzenle");
   }
 
-  function ciz() {
-    const y = yerlestir(adimlar), svg = document.createElementNS(SVG, "svg"); svg.setAttribute("width", y.gen); svg.setAttribute("height", y.boy); svg.setAttribute("aria-hidden", "true");
+  /* Tuval: yapı (adımlar, yerleri) değişmedikçe öğeler yeniden kurulmaz, yalnızca durumları güncellenir.
+     Böylece çalışırken renk ve çizgi değişimleri geçişli olur. */
+  let iskelet = null;
+  const altYazi = (a, d, ag) => (d ? { calisiyor: "çalışıyor", bekliyor: "sıra sende", bitti: a.tur === "kosul" ? d.cikti : "bitti", red: "reddedildi", hata: "hata" }[d.durum] : a.tur === "agent" ? ag?.ad || "Agent silinmiş" : a.tur === "kosul" ? (a.kosul_turu === "icerir" ? `"${a.deger}" geçiyor mu?` : a.deger) : a.tur === "onay" ? "İnsan onayı" : a.tur === "paralel" ? "Aynı anda çalışır" : "Metin");
+  function kur(y) {
+    const svg = document.createElementNS(SVG, "svg"), yollar = [], etiketler = [], dugumler = new Map(); svg.setAttribute("width", y.gen); svg.setAttribute("height", y.boy); svg.setAttribute("aria-hidden", "true");
     const parca = [svg];
     for (const c of y.c) {
-      const p = document.createElementNS(SVG, "path"), o = (c.y + c.y2) / 2; p.setAttribute("d", c.x === c.x2 ? `M${c.x} ${c.y}V${c.y2}` : `M${c.x} ${c.y}C${c.x} ${o} ${c.x2} ${o} ${c.x2} ${c.y2}`);
-      const hedef = durumlar.get(c.kime)?.durum, k = durumlar.get(c.kimden), kapali = k?.secilen && c.dalNo !== undefined && (c.dalNo === 0 ? "evet" : "hayir") !== k.secilen;
-      p.setAttribute("class", kapali ? "kapali" : hedef === "calisiyor" || hedef === "bekliyor" ? "akiyor" : hedef || (k?.durum === "bitti" && !c.birlesti) ? "gecti" : ""); svg.append(p);
-      if (c.etiket) { const e = el("span.dal-etiket" + (kapali ? ".kapali" : ""), c.etiket); e.style.left = (c.x + c.x2) / 2 + "px"; e.style.top = o + "px"; parca.push(e); }
+      const p = document.createElementNS(SVG, "path"), o = (c.y + c.y2) / 2; p.setAttribute("d", c.x === c.x2 ? `M${c.x} ${c.y}V${c.y2}` : `M${c.x} ${c.y}C${c.x} ${o} ${c.x2} ${o} ${c.x2} ${c.y2}`); svg.append(p); yollar.push(p);
+      if (c.etiket) { const e = el("span.dal-etiket", c.etiket); e.style.left = (c.x + c.x2) / 2 + "px"; e.style.top = o + "px"; parca.push(e); etiketler.push([e, c]); }
     }
-    const uc = (metin, i, ust, s) => { const u = el("span.uc" + (s ? "." + s : ""), ikon(i), metin); u.style.left = y.gen / 2 + "px"; u.style.top = ust + "px"; return u; };
-    parca.push(uc("Girdi", "mail", 10), uc("Sonuç", "bayrak", y.alt, durumlar.get("son")?.durum));
+    const uc = (metin, i, ust) => { const u = el("span.uc", ikon(i), metin); u.style.left = y.gen / 2 + "px"; u.style.top = ust + "px"; return u; }, son = uc("Sonuç", "bayrak", y.alt);
+    parca.push(uc("Girdi", "mail", 10), son);
     for (const { a, x, y: t } of y.d) {
-      const d = durumlar.get(a.id), ag = a.tur === "agent" && agentBul(a.agent);
-      const b = el(`button.dugum.${a.tur}`, { type: "button", "data-durum": d?.durum, "aria-pressed": String(secili === a.ad), onclick: () => { secili = a.ad; ciz(); duzCiz(); yan.ac("duzenle"); } },
-        el("span.karo", ikon(a.tur === "agent" ? ag?.ikon || "uyari" : ADIM_IKON[a.tur])), el("span.dugum-yazi", el("b", a.ad), el("small", d ? { calisiyor: "çalışıyor", bekliyor: "sıra sende", bitti: a.tur === "kosul" ? d.cikti : "bitti", red: "reddedildi", hata: "hata" }[d.durum] : a.tur === "agent" ? ag?.ad || "Agent silinmiş" : a.tur === "kosul" ? (a.kosul_turu === "icerir" ? `"${a.deger}" geçiyor mu?` : a.deger) : a.tur === "onay" ? "İnsan onayı" : a.tur === "paralel" ? "Aynı anda çalışır" : "Metin")));
-      b.style.left = x + "px"; b.style.top = t + "px"; parca.push(b);
+      const ag = a.tur === "agent" && agentBul(a.agent), alt = el("small");
+      const b = el(`button.dugum.${a.tur}`, { type: "button", onclick: () => { secili = a.ad; ciz(); duzCiz(); yan.ac("duzenle"); } }, a.tur === "agent" && !ag ? el("span.karo.eksik", ikon("uyari")) : adimAvatar(a), el("span.dugum-yazi", el("b", a.ad), alt));
+      b.style.left = x + "px"; b.style.top = t + "px"; parca.push(b); dugumler.set(a.id, { b, alt, a, ag });
     }
     for (const e of y.e) { const b = ikonDugme("Araya adım ekle", "arti", () => ekle(e), "arti"); b.style.left = e.x + "px"; b.style.top = e.y + "px"; parca.push(b); }
-    tuval.replaceChildren(...parca); tuval.style.width = y.gen + "px"; tuval.style.height = y.boy + "px"; tuval.style.zoom = olcek;
+    tuval.replaceChildren(...parca); tuval.style.width = y.gen + "px"; tuval.style.height = y.boy + "px";
+    return { adimlar, imza: JSON.stringify(y.d.map((d) => [d.a.id, d.x, d.y])) + y.c.length, yollar, etiketler, dugumler, son };
+  }
+  function ciz() {
+    const y = yerlestir(adimlar), imza = JSON.stringify(y.d.map((d) => [d.a.id, d.x, d.y])) + y.c.length;
+    if (!iskelet || iskelet.adimlar !== adimlar || iskelet.imza !== imza) iskelet = kur(y);
+    y.c.forEach((c, i) => {
+      const hedef = durumlar.get(c.kime)?.durum, k = durumlar.get(c.kimden), kapali = k?.secilen && c.dalNo !== undefined && (c.dalNo === 0 ? "evet" : "hayir") !== k.secilen;
+      iskelet.yollar[i].setAttribute("class", kapali ? "kapali" : hedef === "calisiyor" || hedef === "bekliyor" ? "akiyor" : hedef || (k?.durum === "bitti" && !c.birlesti) ? "gecti" : "");
+    });
+    for (const [e, c] of iskelet.etiketler) { const k = durumlar.get(c.kimden); e.classList.toggle("kapali", !!(k?.secilen && (c.dalNo === 0 ? "evet" : "hayir") !== k.secilen)); }
+    for (const { b, alt, a, ag } of iskelet.dugumler.values()) { const d = durumlar.get(a.id); if (d?.durum) b.dataset.durum = d.durum; else delete b.dataset.durum; b.setAttribute("aria-pressed", String(secili === a.ad)); alt.textContent = altYazi(a, d, ag); }
+    iskelet.son.classList.toggle("bitti", durumlar.get("son")?.durum === "bitti");
+    tuval.style.zoom = olcek;
   }
 
   /* Hiçbir adım seçili değilken akışın kendi ayarları görünür. */
@@ -138,8 +152,8 @@ export function akisSayfasi(id, kayitGirdi) {
   requestAnimationFrame(() => { if (telefon() || parseFloat(tuval.style.width) > alanim.clientWidth) sigdir(); else alanim.scrollLeft = (alanim.scrollWidth - alanim.clientWidth) / 2; });
   const kok = el(".akis-sayfa", el(".tuval-kap", alanim, el(".yakinlas", ikonDugme("Uzaklaştır", "eksib", () => buyut(-0.1)), ikonDugme("Ekrana sığdır", "sigdir", sigdir), ikonDugme("Yakınlaştır", "artib", () => buyut(0.1)))));
   kok.yan = [{ id: "calistir", ad: "Çalıştır", govde: calKap }, { id: "duzenle", ad: "Düzenle", govde: duzKap }];
-  kok.sol = [el("span.karo", ikon(f.ikon)), el("div", el("h1", f.ad), el("p", f.aciklama))];
-  kok.eylem = [ustCalis, ustDuzenle, ikonDugme("Vitrinde paylaş", "paylas", () => paylas("akis", id)), ikonDugme("Akışı sil", "cop", async () => { if ((await eminMisin("Akış silinsin mi?", `"${f.ad}" silinir.`)) && (await komut("akis_sil", { akis: id }, true))) location.hash = "#/akislar"; })];
+  kok.sol = [avatar(f), el("div", el("h1", f.ad), el("p", f.aciklama))];
+  kok.eylem = [ustCalis, ustDuzenle, fazlaMenu([["Vitrinde paylaş", "paylas", () => paylas("akis", id)], ["Akışı sil", "cop", async () => { if ((await eminMisin("Akış silinsin mi?", `"${f.ad}" silinir.`)) && (await komut("akis_sil", { akis: id }, true))) location.hash = "#/akislar"; }, true]])];
   kok.birak = () => kontrol?.abort(); kok.mesgul = () => !!kontrol;
   return kok;
 }

@@ -4,7 +4,8 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ayarOku, DOSYALAR, sunucuKur } from "../kopru/server.mjs";
-import { ARACLAR, IKONLAR, komutCalistir, yeniAlan } from "../kopru/komutlar.mjs";
+import { ARACLAR, IKONLAR, KUTUPHANE, komutCalistir, yeniAlan } from "../kopru/komutlar.mjs";
+const KUTUPHANE_ADLARI = KUTUPHANE.map((a) => a.ad);
 import { sahteFoundry, dinle } from "./sahte-foundry.mjs";
 
 const asilFetch = globalThis.fetch, ORTAM = { FOUNDRY_ANAHTAR: "gizli-anahtar", FOUNDRY_MODEL: "test-dagitim", ODA_KODU: "ITU-2026", EGITMEN_KODU: "egitmen-kodu-1", BITIS: "2099-01-01T00:00:00Z" };
@@ -87,7 +88,10 @@ test("MCP: yeni ve eski sürüm, anahtar, başlık denetimi ve hatalar", async (
     assert.equal((await yeni("tools/call", { name: "geri_al" }, { "mcp-name": "=?base64?" + Buffer.from("geri_al").toString("base64") + "?=" })).j.result.isError, false);
     assert.equal((await yeni("olmayan")).durum, 404); assert.equal((await eski("olmayan")).j.error.code, -32601); assert.equal((await eski("tools/call", { name: "uydurma" })).j.error.code, -32602);
     const s = await dis.git("mcp", "POST", { jsonrpc: "2.0", id: 1, method: "ping", params: { _meta: { "io.modelcontextprotocol/protocolVersion": "1900-01-01" } } }, { ...yetki, "mcp-protocol-version": "1900-01-01", "mcp-method": "ping" }); assert.equal(s.durum, 400); assert.equal(s.j.error.code, -32022);
-    await a.git("api/mcp-anahtar", "POST", {}); assert.equal((await eski("ping")).durum, 401);
+    // Başlık ekleyemeyen istemciler (Claude bağlayıcıları) anahtarı adreste taşır
+    const adres = (yol, method = "tools/list") => dis.git(yol, "POST", { jsonrpc: "2.0", id: 9, method });
+    assert.equal((await adres("mcp/" + anahtar)).j.result.tools.length, ARACLAR.length); assert.equal((await adres("mcp/itu_yanlis-anahtar-0123456789")).durum, 401); assert.equal((await adres("mcp/" + anahtar + "/x")).durum, 404);
+    await a.git("api/mcp-anahtar", "POST", {}); assert.equal((await eski("ping")).durum, 401); assert.equal((await adres("mcp/" + anahtar, "ping")).durum, 401);
   } finally { o.kapat(); }
 });
 
@@ -173,7 +177,8 @@ test("otomatik yönlendirme yalnızca listedeki kimliği kabul eder", async () =
 
 test("arayüz dosyaları sunucunun listesiyle ve ikonlarla tutarlı", async () => {
   const kok = new URL("../", import.meta.url), { YOLLAR } = await import("../platform/ikonlar.js");
-  assert.deepEqual((await readdir(new URL("platform/", kok))).map((x) => "platform/" + x).filter((x) => !DOSYALAR.has(x)), []);
+  assert.deepEqual((await readdir(new URL("platform/", kok), { withFileTypes: true })).filter((x) => x.isFile()).map((x) => "platform/" + x.name).filter((x) => !DOSYALAR.has(x)), []);
   for (const i of IKONLAR) assert.ok(YOLLAR[i], i);
+  const { IKON_RENK, ARAC_IKON } = await import("../platform/ikonlar.js"); for (const i of [...IKONLAR, ...Object.values(ARAC_IKON)]) assert.ok(IKON_RENK[i], "renk: " + i); for (const t of KUTUPHANE_ADLARI) assert.ok(ARAC_IKON[t], "araç simgesi: " + t);
   for (const d of (await readdir(new URL("platform/", kok))).filter((x) => x.endsWith(".js"))) { const m = await readFile(new URL("platform/" + d, kok), "utf8"); assert.doesNotMatch(m, /innerHTML|insertAdjacentHTML|outerHTML|\beval\(|document\.write/, d); }
 });

@@ -47,7 +47,7 @@ Bütün firma, kişi ve tutarlar uydurmadır. Araçlar örnek veriyle çalışı
 Düğmeler, arayüz asistanı ve dışarıdaki bir MCP istemcisi aynı komutları kullanır. Komutlar yalnızca tanımlı alanları kabul eder: asistan ekrana HTML ya da kod yazamaz.
 
 ## MCP ile bağlan
-Stüdyoda **MCP** menüsünden kişisel anahtarını üret, çıkan komutu kendi istemcinde çalıştır. Sunucu MCP'nin 2026-07-28 sürümünü ve `initialize` kullanan önceki sürümleri konuşur.
+Stüdyoda **MCP** menüsünden kişisel adresini oluştur, sonra uygulamanı seç: Claude (özel bağlayıcı), Claude Code, VS Code ya da Cursor. Adres anahtarı içerir; başlık eklenebilen istemciler `/mcp` adresine `Authorization: Bearer` başlığıyla da bağlanabilir. Sunucu MCP'nin 2026-07-28 sürümünü ve `initialize` kullanan önceki sürümleri konuşur.
 
 ## Gizlilik
 - Her hesap yalnızca kendi alanını görür. Eğitmen ilerlemeyi ve istek sayısını görür, sohbetleri ve agent'ları göremez.

@@ -12,8 +12,8 @@ import { IKONLAR, KUTUPHANE, KomutHatasi, ARACLAR, komutCalistir, paketAc, paket
 import { mcpIstegi } from "./mcp.mjs";
 
 const KOK = join(dirname(fileURLToPath(import.meta.url)), "..");
-export const DOSYALAR = new Set(["index.html", "agent.js", "vakalar.js", "platform/stil.css", "platform/uygulama.js", "platform/ortak.js", "platform/ikonlar.js", "platform/motor.js", "platform/asistan.js", "platform/sohbet.js", "platform/paneller.js", "platform/agentlar.js", "platform/akislar.js", "platform/sinif.js", "basit/index.html", "basit/app.js", "basit/style.css"]);
-const TUR = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
+export const DOSYALAR = new Set(["index.html", "platform/favicon.svg", "agent.js", "vakalar.js", "platform/stil.css", "platform/uygulama.js", "platform/ortak.js", "platform/ikonlar.js", "platform/motor.js", "platform/asistan.js", "platform/sohbet.js", "platform/paneller.js", "platform/agentlar.js", "platform/akislar.js", "platform/sinif.js", "basit/index.html", "basit/app.js", "basit/style.css"]);
+const TUR = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml" };
 const MAKS_GOVDE = 300_000, MAKS_KAYIT = 120_000, KAYIT_SAYISI = 40;
 const BASLIK = {
   "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY",
@@ -188,10 +188,11 @@ export async function sunucuKur(ayar, { simdi = Date.now } = {}) {
     return hata(res, 404, "Bulunamadı.");
   }
 
-  async function mcp(req, res) {
+  /* Anahtar Authorization başlığında ya da adreste (/mcp/itu_...) gelir. Adres biçimi, başlık eklenemeyen istemciler içindir (Claude bağlayıcıları). */
+  async function mcp(req, res, adresteki) {
     if (!kendiSayfam(req)) return hata(res, 403, "Bu kaynaktan bağlanılamaz.");
     if (req.method !== "POST") return hata(res, 405, "Yalnızca POST.", { allow: "POST" });
-    const b = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || "")?.[1], k = b ? depo.anahtardan(b) : depo.oturumdan(cerezOku(req));
+    const b = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || "")?.[1] || adresteki, k = b ? depo.anahtardan(b) : depo.oturumdan(cerezOku(req));
     if (!k) return hata(res, 401, "MCP anahtarı geçersiz.", { "www-authenticate": "Bearer" });
     const ham = await govdeOku(req); if (ham === null) return hata(res, 413, "İstek çok uzun.", { connection: "close" });
     let j = null; try { j = JSON.parse(ham); } catch { /* mcpIstegi 400 döndürür */ }
@@ -203,6 +204,7 @@ export async function sunucuKur(ayar, { simdi = Date.now } = {}) {
     try {
       const yol = new URL(req.url, "http://x").pathname;
       if (yol === "/mcp") return await mcp(req, res);
+      if (yol.startsWith("/mcp/")) return /^\/mcp\/itu_[\w-]{20,60}$/.test(yol) ? await mcp(req, res, yol.slice(5)) : hata(res, 404, "Bulunamadı.");
       if (yol === "/v1/durum" && req.method === "GET") return cevap(res, 200, { workshop: true, acik: acik(), kullanilan: ortak.kullanilan });
       if (yol.startsWith("/api/") || yol === "/v1/chat/completions") {
         const kisi = depo.oturumdan(cerezOku(req));
@@ -216,7 +218,7 @@ export async function sunucuKur(ayar, { simdi = Date.now } = {}) {
       if (yol === "/basit") { res.writeHead(302, { location: "/basit/" }); return res.end(); }
       if (!["GET", "HEAD"].includes(req.method) || !DOSYALAR.has(ad)) return hata(res, 404, "Bulunamadı.");
       const icerik = await readFile(join(KOK, ad));
-      res.writeHead(200, { "content-type": TUR[extname(ad)] + "; charset=utf-8", "cache-control": "no-cache", ...BASLIK }); res.end(req.method === "HEAD" ? undefined : icerik);
+      res.writeHead(200, { "content-type": TUR[extname(ad)], "cache-control": "no-cache", ...BASLIK }); res.end(req.method === "HEAD" ? undefined : icerik);
     } catch (e) { console.error(e); if (!res.headersSent) hata(res, 500, "Sunucu hatası."); else res.end(); }
   });
   s.depo = depo;

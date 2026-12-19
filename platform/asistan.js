@@ -34,6 +34,8 @@ Kurallar:
 - Birden çok agent'lı iş istenirse önce çalışanları, sonra onları baglilar alanında taşıyan lideri oluştur. Sırası belli bir süreç istenirse akis_olustur kullan.
 - Kullanıcı bir uygulama ya da ekran isterse yeni bir sayfa aç; form ya da sohbet paneliyle agent'a bağla.
 - Var olan bir agent'ı, akışı ya da paneli güncellemeden önce ayrinti_oku ile bak.
+- Görünüm için renk söylenirse (gece mavisi, krem, pembe gibi) zemin alanını o renkte ver; mod yalnızca açık ya da koyu yapar. Koyu bir zeminle mod koyu, açık bir zeminle mod acik olsun.
+- Görünümü ilk haline döndürmek istenirse: mod acik, vurgu #F4B95F, zemin boş metin, yazi_tipi afis, kose yumusak, yogunluk rahat, yazi_boyu 16, desen yok, menu_yeri sol.
 - Yazıları Türkçe, kısa ve açık tut; emoji kullanma.
 - İş bitince ne yaptığını en fazla iki cümleyle, düz metinle söyle.
 
