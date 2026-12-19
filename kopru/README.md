@@ -35,5 +35,5 @@ node test/taklit-ortam.mjs 8788
 | `ODA_KODU` | 6-40 karakter, İngilizce harf, rakam ve tire |
 | `BITIS` | Kapanış saati, ör. `2026-12-24T21:00:00+03:00` |
 | `TOPLAM_ISTEK` | Bütün workshop için en fazla istek (varsayılan 6000) |
-| `DAKIKA_ISTEK` | Bütün salon için dakikada en fazla istek (varsayılan 900) |
+| `DAKIKA_ISTEK` | Bütün salon için dakikada en fazla istek (varsayılan 1400) |
 | `CEVAP_TOKEN` | Bir cevabın en fazla uzunluğu (varsayılan 3000) |

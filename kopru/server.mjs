@@ -24,7 +24,7 @@ export function ayarOku(env) {
   return {
     adres: env.FOUNDRY_ADRES.replace(/\/+$/, "").replace(/\/openai\/v1$/, "") + "/openai/v1/chat/completions",
     anahtar: env.FOUNDRY_ANAHTAR, model: env.FOUNDRY_MODEL, kod: env.ODA_KODU, bitis,
-    toplam: sayi("TOPLAM_ISTEK", 6000), dakika: sayi("DAKIKA_ISTEK", 900), token: sayi("CEVAP_TOKEN", 3000),
+    toplam: sayi("TOPLAM_ISTEK", 6000), dakika: sayi("DAKIKA_ISTEK", 1400), token: sayi("CEVAP_TOKEN", 3000),
   };
 }
 

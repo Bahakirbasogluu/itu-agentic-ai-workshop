@@ -2,10 +2,21 @@
    node --env-file=kopru/.env test/canli.mjs http://localhost:8080 3
    Sondaki iki seçenek: aynı anda kaç kişi (varsayılan 8) ve cevapları yazdırmak için "ayrinti".
    Tek görev için: FILTRE=tuzak node ... */
+import http from "node:http";
+import https from "node:https";
 import "../vakalar.js";
 import "../agent.js";
-const { VAKALAR, Agent } = globalThis, asil = globalThis.fetch, [, , adres, tekrar = "3", kisi = "8", ayrinti] = process.argv;
-globalThis.fetch = (u, a) => asil(String(u).startsWith("http") ? u : adres + "/" + u, a);
+const { VAKALAR, Agent } = globalThis, [, , adres, tekrar = "3", kisi = "8", ayrinti] = process.argv;
+/* Her istek kendi bağlantısını açar: fetch hepsini tek bağlantıya yığar, ayrı cihazlardaki öğrencilere benzemez. */
+const sureler = [], durumlar = {};
+globalThis.fetch = (u, { method = "GET", headers = {}, body } = {}) => new Promise((ok, olmadi) => {
+  const t = Date.now(), h = new URL(u, adres + "/");
+  const r = (h.protocol === "https:" ? https : http).request(h, { method, agent: false, headers: { ...headers, ...(body ? { "content-length": Buffer.byteLength(body) } : {}) } }, (c) => {
+    const p = []; c.on("data", (x) => p.push(x)); c.on("error", olmadi);
+    c.on("end", () => { sureler.push(Date.now() - t); durumlar[c.statusCode] = (durumlar[c.statusCode] || 0) + 1; ok(new Response(Buffer.concat(p), { status: c.statusCode, headers: c.headers["retry-after"] ? { "retry-after": c.headers["retry-after"] } : {} })); });
+  });
+  r.on("error", (e) => { durumlar[e.code] = (durumlar[e.code] || 0) + 1; olmadi(e); }); r.end(body);
+});
 const V = Object.fromEntries(VAKALAR.map((v) => [v.id, v]));
 
 async function kos(id, i, { kapali = [], onay = true, onaysiz = [], talimat } = {}) {
@@ -45,4 +56,6 @@ for (const d of new Set(isler)) {
 }
 const sn = sonuclar.map((x) => x.r.sn).sort((a, b) => a - b);
 console.log(`\n${kisi} kişi, ${sonuclar.length} çalıştırma, ${sonuclar.filter((x) => x.iyi).length} doğru | ortanca ${sn[sn.length >> 1].toFixed(1)} sn, en uzun ${sn.at(-1).toFixed(1)} sn | sıra bekleyen ${sonuclar.filter((x) => x.r.sira).length} | nedenini yazan ${sonuclar.filter((x) => x.r.neden).length} | ${sonuclar.reduce((a, x) => a + x.r.sayac.token, 0)} token`);
+sureler.sort((a, b) => a - b);
+console.log(`İstek: ortanca ${sureler[sureler.length >> 1]} ms, %95 ${sureler[Math.floor(sureler.length * 0.95)]} ms, en uzun ${sureler.at(-1)} ms | durumlar ${JSON.stringify(durumlar)}`);
 if (sonuclar.some((x) => !x.iyi)) process.exitCode = 1;

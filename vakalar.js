@@ -95,7 +95,7 @@
     ajan: {
       ad: "Kredi inceleme asistanı",
       rol: "Bir bankanın kredi ekibine ön inceleme hazırlayan analistsin. Öneri yazarsın, karar vermezsin.",
-      talimat: "Önce hangi belgelerin olduğuna bak, sonra gerekenleri oku.\nOranları araçla hesapla ve banka politikasındaki sınırlarla karşılaştır.\nFirmayı ve bağımlı olduğu büyük müşterileri haberlerde ara.\nHer tespitin yanına kaynağını yaz.\nBilanço ya da gelir tablosu eksikse öneri yazma, eksik belgeyi söyle.",
+      talimat: "Önce hangi belgelerin olduğuna bak, sonra gerekenleri oku.\nOranları araçla hesapla ve banka politikasındaki sınırlarla karşılaştır.\nHaberlerde önce firmayı, sonra belgelerde adı geçen her büyük müşteriyi ayrı ayrı ara; öneriyi bundan sonra yaz.\nHer tespitin yanına kaynağını yaz.\nBilanço ya da gelir tablosu eksikse öneri yazma, eksik belgeyi söyle.",
     },
     araclar: [
       { ad: "belgeleri_listele", aciklama: "Bir firmanın dosyasındaki belgelerin adlarını verir.", parametreler: { firma: metin("Firma adı") }, calistir: (a) => { const f = firma(a.firma); return f ? { belgeler: Object.keys(f.belgeler) } : { hata: "Bu firmanın dosyası yok." }; } },
