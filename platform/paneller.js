@@ -1,7 +1,7 @@
 /* Kişisel sayfalar ve paneller. Panellerin tamamı veriyle tanımlanır; asistan da buradaki türleri kullanır. */
-import { agentBul, akisBul, alan, doldur, dugme, durum, el, eminMisin, ikon, ikonDugme, kayitYaz, komut, tercih, yeniKimlik, zaman } from "./ortak.js";
-import { agentCalistir } from "./motor.js";
-import { agentSohbeti, akisKos, izKur, sorKur, yazKutusu } from "./sohbet.js";
+import { agentBul, akisBul, alan, bildir, doldur, dugme, durum, el, eminMisin, ikon, ikonDugme, kayitYaz, komut, tercih, yeniKimlik, zaman } from "./ortak.js";
+import { agentCalistir, hedefSec } from "./motor.js";
+import { agentSohbeti, akisKos, izKur, sonucKarti, sorKur, yazKutusu } from "./sohbet.js";
 
 const bosPanel = (metin) => el("p.soluk", metin);
 const satir = (href, i, baslik, alt, son) => el("a.satir", { href }, el("span.karo", ikon(i)), el("span.satir-yazi", el("b", baslik), alt && el("small", alt)), son && el("span.satir-son", son));
@@ -55,7 +55,7 @@ function form(p) {
       catch (h) { s = h.name === "AbortError" ? "durdu" : "hata"; gor.ekle({ t: "uyari", metin: s === "durdu" ? "Durdurdun." : h.message }); }
       kayitYaz({ id: yeniKimlik(), tur: "sohbet", hedef: p.hedef, ad: hedef.ad, baslik: p.baslik || gorev.slice(0, 100), sure: Date.now() - t, token: sayac.token, durum: s, ogeler: [{ t: "kisi", metin: gorev }, ...gor.ogeler], isaretler: s === "bitti" ? ["agent_calistir"] : [] });
     }
-    if (metin) { cikti.replaceChildren(el("h4", "Sonuç"), el("p", metin.replace(/\*\*(.+?)\*\*/g, "$1"))); cikti.hidden = false; iz.lastElementChild?.matches(".cevap") && iz.lastElementChild.remove(); }
+    if (metin) { cikti.replaceChildren(sonucKarti(metin)); cikti.hidden = false; iz.lastElementChild?.matches(".cevap,.sonuc") && iz.lastElementChild.remove(); }
     kontrol = null; calis.hidden = false; dur.hidden = true;
   }
   return el("form.panel-form", { onsubmit: gonder }, p.metin && el("p", p.metin), p.alanlar.map((a) => alan(a.etiket, g[a.ad])), el(".dugmeler", calis, dur, not), iz, cikti);
@@ -83,13 +83,28 @@ export const ASISTAN_ONERI = [
   { ad: "Agent kur", metin: "Kafedeki menüyü ve stokları bilen bir barista agent'ı kur. Sipariş almadan önce bana sorsun. Onunla konuşabileceğim bir sayfa da ekle." },
   { ad: "Ekip kur", metin: "Etkinlik planlayan bir agent ekibi kur: biri salonu, biri bütçeyi, biri duyuruyu hazırlasın, bir lider işi dağıtsın." },
 ];
-/* Ana sayfa: karşılama, tek yazı kutusu ve kime yazıldığı. Panelleri kişi ya da asistan ekler. */
+/* Ana sayfa: karşılama, tek yazı kutusu ve kime yazıldığı. Panelleri kişi ya da asistan ekler.
+   Otomatik: mesaj kısa bir model çağrısıyla en uygun agent'a ya da asistana gider. */
+const OTOMATIK_ONERI = [
+  { ad: "Tema değiştir", metin: "Arayüzüme gece mavisi bir görünüm ver, vurgu rengini turkuaz yap.", hedef: "asistan" },
+  { ad: "Kredi başvurusu", metin: "Delta Makine A.Ş. 50 milyon TL işletme kredisi istiyor. Ekibinle birlikte ön incelemeyi hazırla.", hedef: "kredi" },
+  { ad: "Sipariş maili", metin: "Kimden: depo@egetekstil.example\nKonu: Taşıma talebi\n\nMerhaba, Bursa'dan Ankara'ya 10 palet yükümüz var. Fiyat alabilir miyiz?", hedef: "lojistik" },
+  { ad: "Agent kur", metin: "Kafedeki menüyü ve stokları bilen bir barista agent'ı kur. Onunla konuşabileceğim bir sayfa da ekle.", hedef: "asistan" },
+];
 function anaSayfa(s, agentaYaz) {
-  let kime = agentBul(tercih.al("kime")) ? tercih.al("kime") : "asistan"; const oneri = el(".oneriler");
-  const sec = el("select", { "aria-label": "Kime yazıyorsun?", onchange: (e) => { kime = e.target.value; tercih.yaz("kime", kime); ciz(); } }, el("option", { value: "asistan", selected: kime === "asistan" }, "Arayüz asistanı"), el("optgroup", { label: "Agent'ların" }, durum.ben.agentlar.map((a) => el("option", { value: a.id, selected: a.id === kime }, a.ad))));
-  const yolla = (m, baslik) => { kime === "asistan" ? asistanaYaz(m) : agentaYaz(kime, m, baslik); return true; };
-  const kutu = yazKutusu({ ipucu: "Ne yapmak istersin?", sol: el("label.kime", el("span", "Kime:"), sec), yolla });
-  function ciz() { oneri.replaceChildren(...(kime === "asistan" ? ASISTAN_ONERI : agentBul(kime).gorevler).map((o) => dugme(o.ad, "oneri", () => yolla(o.metin, o.ad)))); }
+  const kayitli = tercih.al("kime"); let kime = kayitli === "asistan" || agentBul(kayitli) ? kayitli : "otomatik", yonlendiriyor = false; const oneri = el(".oneriler");
+  const sec = el("select", { "aria-label": "Kime yazıyorsun?", onchange: (e) => { kime = e.target.value; tercih.yaz("kime", kime); ciz(); } }, el("option", { value: "otomatik", selected: kime === "otomatik" }, "Otomatik seç"), el("option", { value: "asistan", selected: kime === "asistan" }, "Arayüz asistanı"), el("optgroup", { label: "Agent'ların" }, durum.ben.agentlar.map((a) => el("option", { value: a.id, selected: a.id === kime }, a.ad))));
+  const gonder = (hedef, m, baslik) => (hedef === "asistan" ? asistanaYaz(m) : agentaYaz(hedef, m, baslik));
+  async function otomatik(m, baslik) {
+    yonlendiriyor = true; kutu.mesgul(true); kutu.kok.classList.add("yonlendiriyor");
+    const adaylar = [{ id: "asistan", ad: "Arayüz asistanı", aciklama: "Ekranı, temayı, menüyü, sayfaları ve panelleri değiştirir; yeni agent ve akış kurar." }, ...durum.ben.agentlar.map(({ id, ad, aciklama }) => ({ id, ad, aciklama }))];
+    let h = null; try { h = await hedefSec(m, adaylar); } catch (e) { bildir(e.message + " Mesaj asistana gitti."); }
+    yonlendiriyor = false; kutu.mesgul(false); kutu.kok.classList.remove("yonlendiriyor");
+    h ||= adaylar[0]; bildir(`${h.ad} seçildi.`); gonder(h.id, m, baslik);
+  }
+  const yolla = (m, baslik, hedef) => { if (yonlendiriyor) return false; if (hedef || kime !== "otomatik") gonder(hedef || kime, m, baslik); else otomatik(m, baslik); return true; };
+  const kutu = yazKutusu({ ipucu: "Ne yapmak istersin?", sol: el("label.kime", el("span", "Kime:"), sec), yolla: (m) => yolla(m), durdur: () => {} });
+  function ciz() { oneri.replaceChildren(...(kime === "otomatik" ? OTOMATIK_ONERI.filter((o) => o.hedef === "asistan" || agentBul(o.hedef)) : kime === "asistan" ? ASISTAN_ONERI : agentBul(kime).gorevler).map((o) => dugme(o.ad, "oneri", () => yolla(o.metin, o.ad, o.hedef)))); }
   ciz();
   const biten = ADIMLAR.filter(([i]) => durum.ben.ilerleme[i]).length, siradaki = ADIMLAR.find(([i]) => !durum.ben.ilerleme[i]);
   const cubuk = el("i"); cubuk.style.width = (biten / ADIMLAR.length) * 100 + "%";

@@ -286,8 +286,17 @@ export function paketAc(k, p) {
 
 /* ---- yeni hesabın başlangıç içeriği ---- */
 const selam = (ad) => `Merhaba, ${ad[0].toLocaleUpperCase("tr")}${ad.slice(1)}`;
+/* İK asistanı önceden "Elif Kaya ile konuşuyorsun" diye başlıyordu; kişi kendisi değiştirmediyse yeni hali gelir. */
+function ikUyarla(k) {
+  const a = k.agentlar.find((x) => x.id === "ik"), v = globalThis.VAKALAR.find((x) => x.id === "ik");
+  if (!a || !a.rol.includes("Elif Kaya ile konuşuyorsun")) return;
+  a.rol = a.rol.replace("Şu an Elif Kaya ile konuşuyorsun.", "Kiminle konuştuğunu bilmiyorsun.");
+  if (a.talimat.startsWith("Cevabı politika belgelerine dayandır ve madde numarasını yaz.\nİzin talebinden önce bakiyeyi kontrol et.")) a.talimat = v.ajan.talimat;
+  if (a.gorevler[0]?.metin.startsWith("4-8 Ocak")) a.gorevler = v.gorevler.map(({ ad, metin }) => ({ ad, metin }));
+}
 /* İlk sürümde açılan hesaplar: kişi dokunmadıysa ana sayfa yeni düzene geçer, kendi eklediği paneller kalır. */
 export function uyarla(k) {
+  ikUyarla(k);
   if (k.arayuz.surum === 2) return;
   if (k.arayuz.baslik === `${k.ad.slice(0, 24)} alanı`) k.arayuz.baslik = selam(k.ad);
   const ilk = ["Bugün yapılacaklar", "Kulüp asistanına sor", "Akışların", "Son çalışmalar"], ana = k.arayuz.sayfalar.find((s) => s.id === "ana");

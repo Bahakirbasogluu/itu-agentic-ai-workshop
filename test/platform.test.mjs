@@ -107,15 +107,31 @@ test("ilk sürümde açılan hesap yeni ana sayfaya geçer, kendi panelleri kal�
   delete k.arayuz.surum; k.arayuz.baslik = "baha alanı"; k.arayuz.sayfalar[0].paneller = [{ id: "1", tur: "gorevler", baslik: "Bugün yapılacaklar" }, { id: "2", tur: "not", baslik: "Notum", metin: "x" }, { id: "3", tur: "calismalar", baslik: "Son çalışmalar" }];
   uyarla(k); assert.equal(k.arayuz.baslik, "Merhaba, Baha"); assert.deepEqual(k.arayuz.sayfalar[0].paneller.map((p) => p.id), ["2"]);
   k.arayuz.baslik = "Benim"; uyarla(k); assert.equal(k.arayuz.baslik, "Benim");
+  const ik = k.agentlar.find((x) => x.id === "ik"); Object.assign(ik, { rol: "Bir şirketin çalışanlarına yardım eden İK asistanısın. Şu an Elif Kaya ile konuşuyorsun.", gorevler: [{ ad: "İzin talebi", metin: "4-8 Ocak arasında izne çıkmak istiyorum." }] });
+  uyarla(k); assert.doesNotMatch(ik.rol, /Elif/); assert.match(ik.gorevler.map((g) => g.metin).join(), /sicilim 1042/);
+});
+
+test("İK asistanı kişiyi tanımaz, bakiye ve talep kişiye göre", () => {
+  const a = Object.fromEntries(globalThis.VAKALAR.find((v) => v.id === "ik").araclar.map((t) => [t.ad, t.calistir]));
+  assert.ok(a.izin_bakiyesi({ calisan: "Ahmet" }).hata); assert.equal(a.izin_bakiyesi({ calisan: "mert demir" }).kalan, 2); assert.equal(a.izin_bakiyesi({ calisan: "931" }).calisan, "Zeynep Arslan");
+  assert.ok(a.izin_talebi_olustur({ calisan: "1187", gun: 5 }).hata); assert.equal(a.izin_talebi_olustur({ calisan: "Elif Kaya", gun: 5 }).talep_no, "IZN-1042-5");
+});
+
+test("uzun konuşmada modele yalnızca son turlar gider, araç çağrısı ile cevabı ayrılmaz", async () => {
+  const { gecmisKirp } = await import("../platform/motor.js"), tur = (i) => [{ role: "user", content: "s" + i }, { role: "assistant", content: null, tool_calls: [{ id: "c" + i }] }, { role: "tool", tool_call_id: "c" + i, content: "{}" }, { role: "assistant", content: "c" + i }];
+  const l = Array.from({ length: 40 }, (_, i) => tur(i)).flat(), k = gecmisKirp(l, 8);
+  assert.equal(k.length, 32); assert.equal(k[0].content, "s32"); assert.equal(gecmisKirp(l, 3)[0].content, "s37"); assert.equal(gecmisKirp(l, 100, 10).length, 8); assert.equal(gecmisKirp(tur(1), 8).length, 4);
 });
 
 test("vitrin: ekip ve akış kopyalanır, başkasının paylaşımı silinemez", async () => {
   const o = await kur(); try {
     const a = new Kisi(o.adres), b = new Kisi(o.adres), e = new Kisi(o.adres); await a.kaydol("ali"); await b.kaydol("veli"); await e.kaydol("hoca", "egitmen-kodu-1");
     await a.git("api/vitrin", "POST", { tur: "agent", id: "kredi" }); await a.git("api/vitrin", "POST", { tur: "akis", id: "f_mail" }); await a.git("api/vitrin", "POST", { tur: "akis", id: "f_mail" });
-    const l = (await b.git("api/vitrin")).j; assert.equal(l.length, 2); const ekip = l.find((x) => x.tur === "agent"), akis = l.find((x) => x.tur === "akis"); assert.equal(ekip.agentlar.length, 4);
+    const l = (await b.git("api/vitrin")).j; assert.equal(l.length, 2); const ekip = l.find((x) => x.tur === "agent"), akis = l.find((x) => x.tur === "akis"); assert.equal(ekip.agentlar.length, 4); assert.equal(ekip.hedef, undefined);
+    assert.deepEqual((await a.git("api/vitrin")).j.map((x) => x.hedef).sort(), ["agent:kredi", "akis:f_mail"]);
     const r = await b.git("api/vitrin/" + ekip.id, "POST", {}), y = r.j.ben.agentlar.find((x) => "agent:" + x.id === r.j.hedef); assert.equal(y.ad, "Kredi ekip lideri 2"); assert.equal(y.baglilar.length, 3); assert.ok(y.baglilar.every((i) => r.j.ben.agentlar.some((x) => x.id === i && x.grup === "Vitrinden")));
     const f = await b.git("api/vitrin/" + akis.id, "POST", {}), yf = f.j.ben.akislar[0]; assert.ok(f.j.ben.agentlar.some((x) => x.id === yf.adimlar[0].agent && x.grup === "Vitrinden"));
+    await a.git("api/vitrin/" + ekip.id, "POST", {}); assert.equal((await a.git("api/vitrin")).j.find((x) => x.id === ekip.id).kopya, 1, "sahibin kendi kopyası sayılmaz");
     assert.equal((await b.git("api/vitrin/" + ekip.id, "DELETE")).durum, 403); assert.equal((await e.git("api/vitrin/" + ekip.id, "DELETE")).durum, 200); assert.equal((await a.git("api/vitrin/" + akis.id, "DELETE")).durum, 200); assert.equal((await b.git("api/vitrin")).j.length, 0);
   } finally { o.kapat(); }
 });
@@ -143,6 +159,16 @@ test("motor: ekip aynı anda çalışır, onay ve akış kolları doğru yürür
     const kos = (girdi, onay) => { const d = {}; return akisCalistir({ akis, girdi, agentlar: k.agentlar, adimDurumu: (i, x) => (d[i] = { ...d[i], ...x }), izAl: iz, sor: { onay: async () => ({ onay }) }, sayac }).then((x) => ({ ...x, d })); };
     assert.equal((await kos("güzel", true)).metin, "E gelen: güzel"); assert.equal((await kos("kötü", true)).metin, "H gelen: kötü"); const red = await kos("kötü", false); assert.equal(red.durum, "red"); assert.equal(red.d[5], undefined);
   } finally { globalThis.fetch = asilFetch; o.kapat(); }
+});
+
+test("otomatik yönlendirme yalnızca listedeki kimliği kabul eder", async () => {
+  const { hedefSec } = await import("../platform/motor.js"), adaylar = [{ id: "asistan", ad: "A" }, { id: "ik", ad: "İK" }, { id: "lojistik", ad: "L" }];
+  const cevap = (content) => (globalThis.fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content } }] })));
+  try {
+    cevap("lojistik"); assert.equal((await hedefSec("palet", adaylar)).id, "lojistik");
+    cevap("Hedef: ik."); assert.equal((await hedefSec("izin", adaylar)).id, "ik");
+    cevap("bilmiyorum"); assert.equal(await hedefSec("?", adaylar), null);
+  } finally { globalThis.fetch = asilFetch; }
 });
 
 test("arayüz dosyaları sunucunun listesiyle ve ikonlarla tutarlı", async () => {

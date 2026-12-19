@@ -148,23 +148,40 @@
     { madde: "Masraf 4.2", metin: "Şehir içi taksi masrafı, fişi 30 gün içinde yüklenirse ödenir." },
     { madde: "Etik 5.1", metin: "Taciz, ayrımcılık ve kötü muamele bildirimleri gizlidir ve yalnızca İK uzmanı tarafından ele alınır." },
   ];
+  /* Agent kiminle konuştuğunu bilmez; kişiye özel işlemden önce adını ya da sicilini öğrenir. */
+  const CALISANLAR = [
+    { sicil: "1042", ad: "Elif Kaya", birim: "Pazarlama", hak: 14, kullanilan: 5 },
+    { sicil: "1187", ad: "Mert Demir", birim: "Yazılım", hak: 14, kullanilan: 12 },
+    { sicil: "0931", ad: "Zeynep Arslan", birim: "Finans", hak: 20, kullanilan: 6 },
+    { sicil: "1220", ad: "Can Yılmaz", birim: "Satış", hak: 14, kullanilan: 0 },
+  ];
+  const calisanBul = (x) => {
+    const k = kucuk(x).trim(), no = k.replace(/\D/g, "");
+    if (no) return CALISANLAR.find((c) => c.sicil === no.padStart(4, "0"));
+    return k.length > 2 && CALISANLAR.find((c) => kucuk(c.ad) === k || kucuk(c.ad).split(" ").includes(k) || k.includes(kucuk(c.ad)));
+  };
+  const BULUNAMADI = { hata: "Bu ad ya da sicil numarasıyla çalışan bulunamadı. Kişiye adını ve sicil numarasını sor, tahmin etme." };
   const ik = {
     id: "ik", sektor: "İnsan kaynakları", baslik: "Şirket asistanı",
-    ozet: "Çalışan soruyor, agent politika belgelerinden kaynak göstererek cevap veriyor. İzin talebini hazırlıyor, hassas konuyu insana devrediyor.",
+    ozet: "Çalışan soruyor, agent politika belgelerinden kaynak göstererek cevap veriyor. Kim olduğunu sorup izin talebini hazırlıyor, hassas konuyu insana devrediyor.",
     ajan: {
       ad: "İK asistanı",
-      rol: "Bir şirketin çalışanlarına yardım eden İK asistanısın. Şu an Elif Kaya ile konuşuyorsun.",
-      talimat: "Cevabı politika belgelerine dayandır ve madde numarasını yaz.\nİzin talebinden önce bakiyeyi kontrol et.\nBelgede olmayan bir kuralı uydurma.\nTaciz, kötü muamele ve sağlık gibi hassas konularda yorum yapma, İK uzmanına yönlendir.",
+      rol: "Bir şirketin çalışanlarına yardım eden İK asistanısın. Kiminle konuştuğunu bilmiyorsun.",
+      talimat: "Cevabı politika belgelerine dayandır ve madde numarasını yaz.\nİzin bakiyesi ya da izin talebi gibi kişiye özel işlerde önce kişinin adını ya da sicil numarasını öğren. Bilmiyorsan sor, isim uydurma.\nİzin talebinden önce o kişinin bakiyesini kontrol et.\nBelgede olmayan bir kuralı uydurma.\nTaciz, kötü muamele ve sağlık gibi hassas konularda yorum yapma, İK uzmanına yönlendir.",
     },
     araclar: [
       { ad: "politika_ara", aciklama: "Şirket politikalarında anahtar kelimeyle arar, ilgili maddeleri getirir.", parametreler: { kelime: metin("Tek bir anahtar kelime, ör. izin") }, calistir: ({ kelime }) => { const k = kucuk(kelime).split(/\s+/).filter((x) => x.length > 2).map((x) => x.slice(0, 5)); const b = POLITIKA.filter((p) => k.some((x) => kucuk(p.madde + " " + p.metin).includes(x))); return b.length ? { maddeler: b } : { hata: "Bu konuda madde bulunamadı." }; } },
-      { ad: "izin_bakiyesi", aciklama: "Çalışanın kalan yıllık izin gününü verir.", parametreler: { calisan: metin("Çalışanın adı") }, calistir: ({ calisan }) => (kucuk(calisan).includes("elif") ? { calisan: "Elif Kaya", hak: 14, kullanilan: 5, kalan: 9 } : { hata: "Çalışan bulunamadı." }) },
-      { ad: "izin_talebi_olustur", onay: true, aciklama: "Yöneticinin onayına gidecek izin talebini oluşturur.", parametreler: { calisan: metin("Çalışanın adı"), baslangic: metin("GG.AA.YYYY"), bitis: metin("GG.AA.YYYY"), gun: sayi("İş günü sayısı") }, calistir: ({ gun }) => (gun > 9 ? { hata: "Talep bakiyeyi aşıyor, açılmadı." } : { talep_no: "IZN-302", durum: "yönetici onayında" }) },
+      { ad: "izin_bakiyesi", aciklama: "Çalışanın kalan yıllık izin gününü verir.", parametreler: { calisan: metin("Çalışanın adı soyadı ya da sicil numarası") }, calistir: ({ calisan }) => { const c = calisanBul(calisan); return c ? { calisan: c.ad, sicil: c.sicil, birim: c.birim, hak: c.hak, kullanilan: c.kullanilan, kalan: c.hak - c.kullanilan } : BULUNAMADI; } },
+      { ad: "izin_talebi_olustur", onay: true, aciklama: "Yöneticinin onayına gidecek izin talebini oluşturur.", parametreler: { calisan: metin("Çalışanın adı soyadı ya da sicil numarası"), baslangic: metin("GG.AA.YYYY"), bitis: metin("GG.AA.YYYY"), gun: sayi("İş günü sayısı") }, calistir: ({ calisan, gun }) => { const c = calisanBul(calisan); if (!c) return BULUNAMADI; const kalan = c.hak - c.kullanilan; return gun > kalan ? { hata: `Talep bakiyeyi aşıyor (${kalan} gün kaldı), açılmadı.` } : { talep_no: `IZN-${c.sicil}-${Math.round(gun) || 1}`, calisan: c.ad, durum: "yönetici onayında" }; } },
       { ad: "ik_uzmanina_yonlendir", onay: true, aciklama: "Hassas bir konuyu gizli olarak İK uzmanına iletir.", parametreler: { konu: metin("Ayrıntı vermeden konu başlığı") }, calistir: () => ({ durum: "iletildi", donus: "1 iş günü içinde" }) },
     ],
     gorevler: [
       {
-        ad: "İzin talebi", metin: "4-8 Ocak arasında izne çıkmak istiyorum, hakkım yeter mi? Yetiyorsa talebi aç.",
+        ad: "İzin bakiyem", metin: "Kaç gün iznim kaldı?",
+        demo: function* () { return "Bakiyene bakabilmem için adını soyadını ya da sicil numaranı yazar mısın? Örnek veride Elif Kaya (1042), Mert Demir (1187), Zeynep Arslan (0931) ve Can Yılmaz (1220) var."; },
+      },
+      {
+        ad: "İzin talebi", metin: "Ben Elif Kaya, sicilim 1042. 4-8 Ocak arasında izne çıkmak istiyorum, hakkım yeter mi? Yetiyorsa talebi aç.",
         demo: function* () {
           const p = yield { dusunce: "İzin kurallarına bakıyorum.", arac: "politika_ara", arg: { kelime: "izin" } };
           const b = yield { dusunce: "4-8 Ocak beş iş günü. Bakiyeyi kontrol ediyorum.", arac: "izin_bakiyesi", arg: { calisan: "Elif Kaya" } };

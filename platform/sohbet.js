@@ -1,5 +1,5 @@
 /* Sohbet kutusu, agent'ın adımlarının görünümü ve agent-to-agent haritası. */
-import { $, agentBul, baslikBul, dugme, durum, el, ikon, kayitYaz, telefon, yeniKimlik } from "./ortak.js";
+import { $, agentBul, baslikBul, bildir, dugme, durum, el, ikon, ikonDugme, kayitYaz, telefon, yeniKimlik } from "./ortak.js";
 import { agentCalistir, akisCalistir } from "./motor.js";
 
 const deger = (v) => (Array.isArray(v) ? (v.length ? v.map(deger).join("\n") : "boş") : v && typeof v === "object" ? Object.entries(v).map(([k, x]) => `${k}: ${deger(x)}`).join(", ") : typeof v === "boolean" ? (v ? "evet" : "hayır") : String(v ?? ""));
@@ -11,6 +11,7 @@ function ogeDugumu(o, d) {
   if (o.t === "kisi") return el("li.kisi", o.metin);
   if (o.t === "dusunce") return el("li.dusunce", o.metin);
   if (o.t === "cevap") return el("li.cevap", o.metin.replace(/\*\*(.+?)\*\*/g, "$1"));
+  if (o.t === "sonuc") return sonucKarti(o.metin, "li");
   if (o.t === "uyari") return el("li.uyari", ikon("uyari"), el("span", o.metin));
   if (o.t === "arac") {
     const kotu = o.sonuc?.hata || o.sonuc?.reddedildi, ozet = !o.sonuc ? (o.onay ? "çalışıyor" : "bekliyor") : o.sonuc.reddedildi ? "onay verilmedi" : o.sonuc.hata ? kisalt(o.sonuc.hata, 90) : o.sonuc.ozet || (o.onay?.onay ? "onaylandı" : "tamam");
@@ -26,6 +27,12 @@ function ogeDugumu(o, d) {
     return el("li.devir." + o.durum, el("details", { open: o.durum === "calisiyor" || o.durum === "hata" }, el("summary", ikon(o.ikon), el("b", o.ad), el("span", ozet)), el(".devir-govde", d.alt, o.cikti && !o.alt.length && el("p.cikti", o.cikti))));
   }
   return el("li");
+}
+/* Akışın ve formun vardığı sonuç: ara adımlardan ayrı, kopyalanabilir bir kart. */
+export function sonucKarti(metin, etiket = "div") {
+  const yazi = String(metin || "").replace(/\*\*(.+?)\*\*/g, "$1");
+  const kopyala = ikonDugme("Sonucu kopyala", "kopya", async () => { try { await navigator.clipboard.writeText(yazi); bildir("Sonuç kopyalandı."); } catch { bildir("Kopyalanamadı, metni seçerek kopyala."); } });
+  return el(etiket + ".sonuc", el("header", el("span.sonuc-baslik", ikon("bayrak"), "Sonuç"), kopyala), el("p", yazi));
 }
 /* Adımları listeye yazar; motor bu nesneyi kullanır. Kayıtlı bir çalışmayı da aynı kod çizer.
    topla: agent'ın ara adımları tek bir başlık altında durur, iş bitince kapanır. */
@@ -48,7 +55,7 @@ export function izKur(kap, ogeler = [], { hareket, topla } = {}) {
   ogeler.forEach((o) => cizdir(o)); grupBitir();
   return {
     ogeler, hareket,
-    ekle(o, ust) { (ust ? ust.alt : ogeler).push(o); const d = cizdir(o, ust); kaydir(d.li); },
+    ekle(o, ust) { (ust ? ust.alt : ogeler).push(o); const d = cizdir(o, ust); d.li.classList.add("gir"); kaydir(d.li); },
     degisti(o) { const d = dugum.get(o); if (!d) return; const acik = $("details", d.li)?.open, y = ogeDugumu(o, d); if (o.t === "arac") $("details", y).open = !!acik; d.li.replaceWith(y); d.li = y; },
     bekliyor(metin, ust) { const k = ust || kap; bekleyen.get(k)?.remove(); bekleyen.delete(k); if (!metin) return; const b = el("li.bekle", el("span", metin)); bekleyen.set(k, b); (ust ? dugum.get(ust).alt : kap).append(b); kaydir(b); },
   };
@@ -170,7 +177,7 @@ export async function akisKos({ akis, girdi, kap, iptal, dugum }) {
       },
       izAl: (id) => ({ ekle: (o, ust) => g.ekle(o, ust || ogeler.get(id)), degisti: g.degisti, bekliyor: (m, ust) => g.bekliyor(m, ust || ogeler.get(id)) }),
     });
-    if (r.durum === "red") g.ekle({ t: "uyari", metin: r.metin }); else g.ekle({ t: "cevap", metin: r.metin });
+    if (r.durum === "red") g.ekle({ t: "uyari", metin: r.metin }); else g.ekle({ t: "sonuc", metin: r.metin });
   } catch (e) {
     const durdu = e.name === "AbortError"; if (!durdu && e.durum === undefined) console.error(e); iptal.abort(); // paralel kollar da dursun
     g.ekle({ t: "uyari", metin: durdu ? "Durdurdun." : e.message }); r = { durum: durdu ? "durdu" : "hata", metin: "" };

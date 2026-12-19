@@ -1,5 +1,5 @@
 /* Agent listesi ve agent düzenleme ekranı. */
-import { agentBul, alan, bildir, dugme, durum, el, eminMisin, ikon, ikonDugme, iste, benYaz, komut, pencere, tercih } from "./ortak.js";
+import { agentBul, alan, bildir, dugme, durum, el, eminMisin, ikon, ikonDugme, iste, benYaz, komut, pencere, yan } from "./ortak.js";
 import { aracKur, sistemMetni } from "./motor.js";
 import { agentSohbeti } from "./sohbet.js";
 
@@ -50,15 +50,16 @@ export function agentSayfasi(id, kayit) {
       return [el("p.soluk", "Model her turda bunları ve konuşmayı alır. Araçların kodunu görmez."), el("h3", "Talimat"), el("pre", sistemMetni(g, ekip)), el("h3", `Araç tanımları (${tools.length})`), el("pre", JSON.stringify(tools.map((t) => t.function), null, 2)), el("h3", "Agent kartı"), el("p.soluk", "Ekip arkadaşları bu agent'ı yalnızca bu kadar tanır."), el("pre", JSON.stringify({ name: g.ad, description: g.aciklama }, null, 2))];
     }],
   };
-  const govde = el(".sekme-govde"), basliklar = el(".sekmeler", { role: "tablist" });
-  const sec = (s) => { acikSekme = s; basliklar.replaceChildren(...Object.entries(SEKME).map(([k, [y]]) => el("button", { type: "button", role: "tab", "aria-selected": String(k === s), onclick: () => sec(k) }, y))); govde.replaceChildren(...[SEKME[s][1]()].flat(Infinity).filter(Boolean)); };
+  // Ayarlar sağ panelde, asistanla aynı yerde açılır; ekran ikiye üçe bölünmez.
+  const govde = el(".sekme-govde.kaydir"), basliklar = el(".alt-sekmeler", { role: "tablist", "aria-label": "Ayar bölümleri" });
+  const sec = (s) => { acikSekme = s; basliklar.replaceChildren(...Object.entries(SEKME).map(([k, [y]]) => el("button", { type: "button", role: "tab", "aria-selected": String(k === s), onclick: () => sec(k) }, y))); govde.replaceChildren(...[SEKME[s][1]()].flat(Infinity).filter(Boolean)); govde.scrollTop = 0; };
   sec(SEKME[acikSekme] ? acikSekme : "talimat");
-  const kok = el(".agent-sayfa", el("section.ayarlar", { "aria-label": "Agent ayarları" }, el("header.yan-ust", el("h2", "Agent ayarları"), ikonDugme("Ayarları kapat", "kapat", () => ac(false))), basliklar, govde), o.s.kok);
-  const duzenle = dugme("Düzenle", "ikincil", () => ac(!kok.classList.contains("acik")), "ayar"), ac = (v) => { kok.classList.toggle("acik", v); duzenle.setAttribute("aria-pressed", String(v)); tercih.yaz("ayarlar", v ? "1" : "0"); };
-  ac(tercih.al("ayarlar") === "1" && matchMedia("(min-width:901px)").matches);
+  const kok = el(".agent-sayfa", o.s.kok);
+  kok.yan = [{ id: "ayarlar", ad: "Ayarlar", govde: el("section.ayar-panel", { "aria-label": "Agent ayarları" }, basliklar, govde) }];
+  const duzenle = dugme("Düzenle", "ikincil", () => yan.degistir("ayarlar"), "ayar"); duzenle.dataset.sekme = "ayarlar";
   kok.sol = [el("span.karo", ikon(a.ikon)), el("div", el("h1", a.ad), el("p", a.aciklama))];
   kok.eylem = [duzenle, ikonDugme("Yeni sohbet", "kalem", () => o.s.sifirla()), ikonDugme("Vitrinde paylaş", "paylas", () => paylas("agent", id)), ikonDugme("Agent'ı sil", "cop", async () => { if (await eminMisin("Agent silinsin mi?", `"${a.ad}" silinir. Onu kullanan akış adımları çalışmaz.`)) { if (await komut("agent_sil", { agent: id }, true)) location.hash = "#/agentlar"; } })];
   return kok;
 }
 /* Ana sayfadan gelen mesajı agent'ın sohbetinde başlatır. */
-export function agentaYolla(id, metin, baslik) { const o = sohbetler.get(id); if (o && !o.s.calisiyor) { o.s.sifirla(); o.s.yolla(metin, baslik); } }
+export function agentaYolla(id, metin, baslik) { const o = sohbetler.get(id); if (!o || o.s.calisiyor) return false; o.s.sifirla(); return o.s.yolla(metin, baslik); }

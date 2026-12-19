@@ -2,6 +2,13 @@
    Kullanıcıdan ya da modelden gelen her metin textContent ile yazılır; HTML olarak yorumlanmaz. */
 import { YOLLAR } from "./ikonlar.js";
 
+/* Safari 17.4'ten eski tarayıcılarda yok; yoksa Agent'lar sayfası açılmıyordu. */
+Map.groupBy ||= (l, f) => { const m = new Map(); for (const x of l) { const k = f(x); m.has(k) ? m.get(k).push(x) : m.set(k, [x]); } return m; };
+
+/* Sağdaki tek panel: asistan her zaman orada, açık ekran kendi sekmelerini ekler (agent ayarları, akışı çalıştır ve düzenle).
+   uygulama.js doldurur; ekranlar yalnızca bunu çağırır. */
+export const yan = { ac: (sekme) => {}, kapat: () => {}, degistir: (sekme) => {}, acik: (sekme) => false };
+
 export const $ = (s, k = document) => k.querySelector(s);
 /* el("button.ana", { onclick }, "Kaydet") */
 export function el(tanim, ozellik, ...icerik) {

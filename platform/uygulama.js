@@ -1,5 +1,5 @@
 /* Giriş, kabuk, yönlendirme ve arayüz asistanı. */
-import { $, agentBul, alan, benYaz, bildir, cekKapat, dinle, dugme, durum, el, geriAl, ikon, ikonDugme, iste, klavyeyiIzle, komut, temaUygula, tercih, yenile } from "./ortak.js";
+import { $, agentBul, alan, benYaz, bildir, cekKapat, dinle, dugme, durum, el, geriAl, ikon, ikonDugme, iste, klavyeyiIzle, komut, temaUygula, tercih, yan, yenile } from "./ortak.js";
 import { agentCalistir, mcp } from "./motor.js";
 import { ASISTAN, asistanAraclari, asistanMetni } from "./asistan.js";
 import { sohbetKutusu } from "./sohbet.js";
@@ -10,12 +10,12 @@ import { gecmis, mcpSayfasi, sinif, vitrin } from "./sinif.js";
 
 const kok = $("#kok");
 const VARSAYILAN = { mod: "acik", vurgu: "#F4B95F", zemin: null, yazi_tipi: "afis", kose: "yumusak", yogunluk: "rahat", yazi_boyu: 16, desen: "yok", menu_yeri: "sol" };
-let icerik, acikGorunum, asistan, asistanYeri, seridim, menum, cubuk;
+let icerik, acikGorunum, asistan, asistanYeri, yanUst, yanGovde, asistanEylem, aktifSekme = "asistan", seridim, menum, cubuk;
 
 /* ---- giriş ---- */
 function girisEkrani() {
   temaUygula(VARSAYILAN); document.title = "Agent Stüdyosu | İTÜ Agentic AI Workshop";
-  const oda = /[#&]oda=([\w-]{4,60})/.exec(location.hash)?.[1] || ""; let yeni = !localStorageOku("hesap-var");
+  yanUst = null; const oda = /[#&]oda=([\w-]{4,60})/.exec(location.hash)?.[1] || ""; let yeni = !localStorageOku("hesap-var");
   const ad = el("input", { autocomplete: "username", autocapitalize: "none", spellcheck: "false", maxlength: 24, required: true }), sifreAlani = (yeniMi) => el("input", { type: "password", autocomplete: yeniMi ? "new-password" : "current-password", minlength: yeniMi ? 8 : null, maxlength: 128, required: true, "aria-label": "Şifre" }), sifreYeri = el("div"), kod = el("input", { autocomplete: "off", autocapitalize: "characters", spellcheck: "false", maxlength: 60, value: oda }), hata = el("p.form-hata", { role: "alert" }), yolla = el("button.ana.genis", { type: "submit" });
   const kodAlani = alan("Oda kodu", kod, "Sahnedeki ekranda yazıyor."), adNotu = el("small", "Takma ad olabilir, gerçek adını yazman gerekmez."), sifreNotu = el("small", "En az 8 karakter. Başka yerde kullandığın bir şifreyi yazma."), sec = el(".sekmeler", { role: "tablist" });
   const ciz = () => { sec.replaceChildren(...[[true, "Hesap aç"], [false, "Giriş yap"]].map(([d, y]) => el("button", { type: "button", role: "tab", "aria-selected": String(d === yeni), onclick: () => { yeni = d; hata.textContent = ""; ciz(); } }, y))); kodAlani.hidden = !yeni || !!oda; adNotu.hidden = sifreNotu.hidden = !yeni; kod.required = yeni; sifreYeri.replaceChildren(sifreAlani(yeni)); yolla.textContent = yeni ? "Hesabımı aç" : "Giriş yap"; };
@@ -66,11 +66,11 @@ function menuCiz() {
       son.length > 0 && el(".menu-grup.son", el("h2", "Son çalışmalar", el("a", { href: "#/gecmis" }, "Tümü")), son.map((k) => el("button", { type: "button", title: `${k.baslik}\n${k.ad}`, onclick: () => { menum.classList.remove("acik"); kayitAc(k); } }, ikon(kayitIkon(k)), el("span", k.baslik || k.ad))))), hesap);
   $(".menu-kaydir", menum).scrollTop = basilan;
   const alt = (y, i, f) => el("button", { type: "button", onclick: f }, ikon(i), el("span", y));
-  $(".alt-menu").replaceChildren(link("#/sayfa/ana", "Ana sayfa", "ev", kokSayfa === "sayfa" && id === "ana"), link("#/agentlar", "Agent'lar", "robot", kokSayfa === "agentlar"), link("#/akislar", "Akışlar", "akis", kokSayfa === "akislar"), alt("Asistan", "sihir", () => asistanAc(!kok.classList.contains("asistan-acik"))), alt("Menü", "liste", (e) => { e.stopPropagation(); const a = !menum.classList.contains("acik"); if (a) asistanAc(false); menum.classList.toggle("acik", a); }));
+  $(".alt-menu").replaceChildren(link("#/sayfa/ana", "Ana sayfa", "ev", kokSayfa === "sayfa" && id === "ana"), link("#/agentlar", "Agent'lar", "robot", kokSayfa === "agentlar"), link("#/akislar", "Akışlar", "akis", kokSayfa === "akislar"), alt("Asistan", "sihir", () => yan.degistir("asistan")), alt("Menü", "liste", (e) => { e.stopPropagation(); const a = !menum.classList.contains("acik"); if (a) asistanAc(false); menum.classList.toggle("acik", a); }));
 }
 async function cikis() { asistan?.durdur(); sohbetleriSil(); onbellekSil(); await iste("api/cikis", { method: "POST", govde: {} }).catch(() => {}); durum.ben = null; girisEkrani(); }
 
-function agentaYaz(id, metin, baslik) { location.hash = "#/agent/" + id; ciz(); agentaYolla(id, metin, baslik); }
+function agentaYaz(id, metin, baslik) { location.hash = "#/agent/" + id; ciz(); if (!agentaYolla(id, metin, baslik)) bildir("Bu agent şu an çalışıyor, bitince tekrar gönder."); }
 function gorunumKur() {
   const [, ad = "sayfa", id] = location.hash.split("/"), devam = durum.devam; durum.devam = null;
   if (ad === "agentlar") return agentListesi(asistanaYaz); if (ad === "agent") return agentSayfasi(id, devam);
@@ -79,7 +79,7 @@ function gorunumKur() {
   return sayfaCiz(id, agentaYaz);
 }
 function cubukCiz() {
-  const g = acikGorunum, a = dugme("Asistan", "ikincil", () => asistanAc(!kok.classList.contains("asistan-acik")), "sagpanel"); a.classList.add("asistan-dugme");
+  const g = acikGorunum, a = dugme("Asistan", "ikincil", () => yan.ac("asistan"), "sagpanel"); a.classList.add("asistan-dugme");
   cubuk.replaceChildren(el(".cubuk-sol", g.sol), el(".cubuk-sag", g.eylem, a)); cubuk.classList.toggle("bos-cubuk", !g.sol && !g.eylem);
 }
 let sonHash;
@@ -90,6 +90,8 @@ function ciz(hedef) {
   menum.classList.remove("acik"); menuCiz();
   if (acikGorunum?.birak && !ayni) acikGorunum.birak(); if (ayni && acikGorunum?.mesgul?.()) return; // çalışan akışın tuvali yarıda silinmez
   acikGorunum = gorunumKur(); icerik.replaceChildren(acikGorunum); cubukCiz(); icerik.scrollTop = ayni ? ust : 0;
+  if (!ayni) { acikGorunum.classList.add("gecis"); if (aktifSekme !== "asistan" && !(acikGorunum.yan || []).some((x) => x.id === aktifSekme)) { kok.classList.remove("asistan-acik"); aktifSekme = "asistan"; } }
+  yanCiz();
   if (hedef) isaretle(hedef);
 }
 /* Agent'ın değiştirdiği yer kısa süre işaretlenir. */
@@ -110,17 +112,38 @@ function asistanKur() {
   asistan = sohbetKutusu({
     tur: "asistan", hedef: "asistan", ad: "Arayüz asistanı", ipucu: "Ne değişsin?", calistir: asistanCalistir, oneriler: ASISTAN_ONERI, topla: false,
     bos: [el("p.bos-baslik", "Bu ekranı değiştirebilirim"), el("p", "Renk, sayfa, panel, agent ya da akış iste.")],
-    ust: el("header.yan-ust", el("h2", "Arayüz asistanı"), el("details.menu", el("summary", { "aria-label": "Asistan seçenekleri", title: "Asistan seçenekleri" }, ikon("fazla")), el(".menu-liste", el("label.anahtar", sor, el("span", "Her değişiklikten önce sor")))), ikonDugme("Son değişikliği geri al", "geri", geriAl), ikonDugme("Yeni konuşma", "kalem", () => asistan.sifirla()), ikonDugme("Asistanı kapat", "sagpanel", () => asistanAc(false), "simge.yalniz-pc"), ikonDugme("Asistanı kapat", "kapat", () => asistanAc(false), "simge.yalniz-tel")),
   });
-  const tut = el(".tutamac", { role: "separator", "aria-orientation": "vertical", "aria-label": "Asistan panelinin genişliği", tabindex: 0 });
+  asistanEylem = [el("details.menu", el("summary", { "aria-label": "Asistan seçenekleri", title: "Asistan seçenekleri" }, ikon("fazla")), el(".menu-liste", el("label.anahtar", sor, el("span", "Her değişiklikten önce sor")))), ikonDugme("Son değişikliği geri al", "geri", geriAl), ikonDugme("Yeni konuşma", "kalem", () => asistan.sifirla())];
+  const tut = el(".tutamac", { role: "separator", "aria-orientation": "vertical", "aria-label": "Sağ panelin genişliği", tabindex: 0 });
   const genislik = (g) => { const v = Math.round(Math.min(Math.max(g, 320), Math.min(680, innerWidth * 0.5))); kok.style.setProperty("--asistan-gen", v + "px"); tercih.yaz("asistan-gen", v); };
   tut.onpointerdown = (e) => { tut.setPointerCapture(e.pointerId); kok.classList.add("surukleniyor"); tut.onpointermove = (x) => genislik(innerWidth - x.clientX); };
   tut.onpointerup = tut.onpointercancel = () => { tut.onpointermove = null; kok.classList.remove("surukleniyor"); };
   tut.onkeydown = (e) => { const y = { ArrowLeft: 24, ArrowRight: -24 }[e.key]; if (y) { e.preventDefault(); genislik(asistanYeri.offsetWidth + y); } };
-  genislik(Number(tercih.al("asistan-gen")) || 400); asistanYeri.replaceChildren(tut, el(".tutacak", { "aria-hidden": "true" }), asistan.kok);
+  genislik(Number(tercih.al("asistan-gen")) || 400);
+  yanUst = el("header.yan-ust"); yanGovde = el(".yan-govde");
+  asistanYeri.replaceChildren(tut, el(".tutacak", { "aria-hidden": "true" }), el(".yan-ic", yanUst, yanGovde));
 }
+/* Sağ panelin sekmeleri: açık ekranınkiler (ör. Ayarlar, Çalıştır, Düzenle) ve her zaman Asistan. */
+function yanCiz() {
+  if (!yanUst) return;
+  const l = [...(acikGorunum?.yan || []), { id: "asistan", ad: "Asistan", govde: asistan.kok, eylem: asistanEylem }];
+  const s = l.find((x) => x.id === aktifSekme) || ((aktifSekme = "asistan"), l.at(-1)), acik = kok.classList.contains("asistan-acik");
+  const baslik = l.length > 1 ? el(".sekmeler", { role: "tablist" }, l.map((x) => el("button", { type: "button", role: "tab", "aria-selected": String(x === s), onclick: () => yan.ac(x.id) }, x.ad))) : el("h2", "Arayüz asistanı");
+  yanUst.replaceChildren(baslik, ...(s.eylem || []), ikonDugme("Paneli kapat", "sagpanel", () => yan.kapat(), "simge.yalniz-pc"), ikonDugme("Paneli kapat", "kapat", () => yan.kapat(), "simge.yalniz-tel"));
+  if (yanGovde.firstChild !== s.govde) { const ust = yanGovde.dataset.sekme === s.id && yanGovde.querySelector(".kaydir")?.scrollTop; yanGovde.replaceChildren(s.govde); if (ust) s.govde.querySelector(".kaydir").scrollTop = ust; }
+  if (yanGovde.dataset.sekme !== s.id) { yanGovde.dataset.sekme = s.id; yanGovde.classList.remove("gir"); void yanGovde.offsetWidth; yanGovde.classList.add("gir"); }
+  kok.classList.toggle("yan-baglam", s.id !== "asistan");
+  for (const b of cubuk?.querySelectorAll("[data-sekme]") || []) b.setAttribute("aria-pressed", String(acik && b.dataset.sekme === aktifSekme));
+  $(".asistan-dugme")?.setAttribute("aria-pressed", String(acik));
+}
+Object.assign(yan, {
+  ac(sekme = "asistan") { aktifSekme = sekme; kok.classList.add("asistan-acik"); if (sekme === "asistan") tercih.yaz("asistan", "1"); yanCiz(); },
+  kapat() { kok.classList.remove("asistan-acik"); if (asistanYeri.contains(document.activeElement)) document.activeElement.blur(); if (aktifSekme === "asistan") tercih.yaz("asistan", "0"); yanCiz(); },
+  degistir(sekme = "asistan") { yan.acik(sekme) ? yan.kapat() : yan.ac(sekme); },
+  acik: (sekme) => kok.classList.contains("asistan-acik") && (!sekme || aktifSekme === sekme),
+});
 function asistanAc(acik, metin, yalnizYaz) {
-  kok.classList.toggle("asistan-acik", acik); if (!acik && asistanYeri.contains(document.activeElement)) document.activeElement.blur(); tercih.yaz("asistan", acik ? "1" : "0"); $(".asistan-dugme")?.setAttribute("aria-pressed", String(acik)); if (!acik) return;
+  if (!acik) return yan.kapat(); yan.ac("asistan");
   if (metin && !yalnizYaz) return void asistan.yolla(metin);
   if (metin) asistan.yaz(metin); else if (matchMedia("(pointer:fine)").matches) $("textarea", asistanYeri).focus();
 }
@@ -149,7 +172,7 @@ async function basla(ben) {
   icerik = el("main.icerik", { tabindex: -1 }); asistanYeri = el("aside.asistan", { "aria-label": "Arayüz asistanı" }); seridim = el(".seritler", { role: "status" }); menum = el("header.menu-kap"); cubuk = el(".ust-cubuk");
   kok.className = "kabuk"; kok.replaceChildren(menum, el(".orta", seridim, cubuk, icerik), asistanYeri, el("nav.alt-menu", { "aria-label": "Alt menü" }), el(".perde", { onclick: () => { asistanAc(false); menum.classList.remove("acik"); } }));
   cekKapat(asistanYeri, () => asistanAc(false));
-  kok.classList.toggle("menu-dar", tercih.al("menu-dar") === "1"); kok.classList.toggle("asistan-acik", matchMedia("(min-width:1200px)").matches && tercih.al("asistan") === "1");
+  kok.classList.toggle("menu-dar", tercih.al("menu-dar") === "1"); kok.classList.toggle("asistan-acik", matchMedia("(min-width:1200px)").matches && tercih.al("asistan") === "1"); aktifSekme = "asistan";
   if (!location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + "#/sayfa/ana");
   sonHash = null; asistanKur(); benYaz(ben); yokla();
 }

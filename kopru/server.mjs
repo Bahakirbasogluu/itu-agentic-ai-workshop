@@ -162,16 +162,16 @@ export async function sunucuKur(ayar, { simdi = Date.now } = {}) {
       const r = komut(k, String(g.ad), g.arg, "arayuz"); return r.hata ? hata(res, 422, r.hata) : cevap(res, 200, { ...r, ben: gorunen(k) });
     }
     if (bolum === "vitrin") {
-      if (oku) return cevap(res, 200, ortak.vitrin.map(({ paket, ...x }) => ({ ...x, tur: paket.akis ? "akis" : "agent", agentlar: paket.agentlar.map((a) => ({ ad: a.ad, ikon: a.ikon, araclar: [...a.araclar, ...a.ozel_araclar].map((t) => t.ad) })), adimlar: paket.akis?.adimlar.map((d) => d.ad), benim: x.sahip === k.ad })));
+      if (oku) return cevap(res, 200, ortak.vitrin.map(({ paket, ...x }) => ({ ...x, tur: paket.akis ? "akis" : "agent", agentlar: paket.agentlar.map((a) => ({ ad: a.ad, ikon: a.ikon, araclar: [...a.araclar, ...a.ozel_araclar].map((t) => t.ad) })), adimlar: paket.akis?.adimlar.map((d) => d.ad), benim: x.sahip === k.ad, kopya: x.kopya || 0, ...(x.sahip === k.ad ? { hedef: paket.akis ? "akis:" + paket.akis.id : "agent:" + paket.agentlar[0]?.eski } : {}) })));
       const i = ortak.vitrin.findIndex((x) => x.id === kimlik), v = ortak.vitrin[i];
       if (req.method === "DELETE") { if (!v || (v.sahip !== k.ad && k.rol !== "egitmen")) return hata(res, 403, "Bunu yalnızca paylaşan kişi ya da eğitmen kaldırabilir."); ortak.vitrin.splice(i, 1); depo.ortagiKaydet(); return cevap(res, 200, {}); }
       const g = await jsonOku(req, res); if (!g) return;
       try {
-        if (v) { const hedef = paketAc(k, v.paket); depo.kaydet(k); return cevap(res, 200, { hedef, ben: gorunen(k) }); }
+        if (v) { const hedef = paketAc(k, v.paket); if (v.sahip !== k.ad) { v.kopya = (v.kopya || 0) + 1; depo.ortagiKaydet(); } depo.kaydet(k); return cevap(res, 200, { hedef, ben: gorunen(k) }); }
         const p = paketle(k, g.tur === "akis" ? "akis" : "agent", g.id), eski = ortak.vitrin.findIndex((x) => x.sahip === k.ad && x.ad === p.ad);
-        if (eski >= 0) ortak.vitrin.splice(eski, 1);
+        const kopya = eski >= 0 ? ortak.vitrin.splice(eski, 1)[0].kopya || 0 : 0;
         if (ortak.vitrin.filter((x) => x.sahip === k.ad).length >= 5 || ortak.vitrin.length >= 300) return hata(res, 422, "Vitrinde en fazla beş paylaşımın olabilir. Önce birini kaldır.");
-        ortak.vitrin.unshift({ id: rastgele(8), sahip: k.ad, ad: p.ad, ikon: p.ikon, aciklama: p.aciklama, zaman: simdi(), paket: p }); k.ilerleme.vitrin ||= simdi(); depo.kaydet(k); depo.ortagiKaydet(); return cevap(res, 200, { ben: gorunen(k) });
+        ortak.vitrin.unshift({ id: rastgele(8), sahip: k.ad, ad: p.ad, ikon: p.ikon, aciklama: p.aciklama, zaman: simdi(), kopya, paket: p }); k.ilerleme.vitrin ||= simdi(); depo.kaydet(k); depo.ortagiKaydet(); return cevap(res, 200, { ben: gorunen(k) });
       } catch (e) { if (e instanceof KomutHatasi) return hata(res, 422, e.message); throw e; }
     }
     if (bolum === "sinif") {
