@@ -43,6 +43,7 @@ test("köprü: bütün agent döngüsü, onay ve ret", async () => {
     const r = await kos(l, g, { onay: false, ayar }); assert.equal(r.ev.filter((e) => e.tur === "sonuc").at(-1).sonuc.reddedildi, true);
     assert.equal((await kos(l, g, { maksAdim: 2, ayar })).son.tur, "sinir");
     await assert.rejects(kos(l, g, { ayar: { saglayici: "oda", anahtar: "YANLIS" } }), /Oda kodu yanlış/);
+    await assert.rejects(kos(l, { ...g, metin: "FILTRE-DENE" }, { ayar }), /Güvenlik filtresi/);
   } finally { globalThis.fetch = asilFetch; o.kapat(); }
 });
 test("köprü: anahtar sızmaz, istemci modeli ve uzunluğu seçemez", async () => {

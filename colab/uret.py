@@ -63,6 +63,7 @@ kod('''def modele_sor(mesajlar, araclar=None):
         break
     if not c.ok:
         ipucu = {400: "Anahtarı ya da mesajları kontrol et.", 401: "Anahtar ya da oda kodu yanlış.", 403: "Erişim kapalı.",
+                 422: "Güvenlik filtresi durdurdu, metni değiştir.",
                  429: "Kullanım sınırı doldu."}.get(c.status_code, "Biraz sonra tekrar dene.")
         raise RuntimeError(f"Model cevap vermedi ({c.status_code}). {ipucu} Olmazsa SAGLAYICI = 'demo' yap.")
     return c.json()["choices"][0]["message"]

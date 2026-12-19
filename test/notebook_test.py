@@ -1,6 +1,6 @@
 """Notebook'un bütün hücrelerini sırayla çalıştırır: demo modunda ve çalışan bir köprüye karşı.
    python3 test/notebook_test.py [köprü adresi]"""
-import builtins, getpass, io, json, sys
+import builtins, getpass, io, json, os, sys
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -9,7 +9,7 @@ KOD = ["".join(h["source"]) for h in NB["cells"] if h["cell_type"] == "code"]
 
 def kos(saglayici, adres="", cevap="e"):
     builtins.input = lambda m="": (print(m + cevap), cevap)[1]
-    getpass.getpass = lambda m="": "ITU-2026"
+    getpass.getpass = lambda m="": os.environ.get("ODA_KODU", "ITU-2026")
     ns, cikti = {"__name__": "__main__"}, []
     for i, k in enumerate(KOD):
         if i == 0:

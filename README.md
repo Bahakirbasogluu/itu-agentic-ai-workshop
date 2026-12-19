@@ -48,3 +48,5 @@ Kişisel ya da gizli bilgi yazma.
 npm test
 ```
 Notebook'un bütün hücreleri için: `python3 test/notebook_test.py`
+
+Gerçek modelle bütün vakalar için, köprü çalışırken: `node --env-file=kopru/.env test/canli.mjs http://localhost:8080 3`

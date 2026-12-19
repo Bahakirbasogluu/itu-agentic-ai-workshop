@@ -26,6 +26,7 @@ export function sahteFoundry({ yogunHer = 0 } = {}) {
     const yaz = (d, o, h = {}) => { res.writeHead(d, { "content-type": "application/json", ...h }); res.end(JSON.stringify(o)); };
     if (req.url !== "/openai/v1/chat/completions" || req.headers["api-key"] !== "gizli-anahtar") return yaz(401, { error: { message: "anahtar" } });
     if (yogunHer && n % yogunHer === 0) return yaz(429, { error: { message: "rate" } }, { "retry-after": "1" });
+    if (JSON.stringify(g.messages).includes("FILTRE-DENE")) return yaz(400, { error: { code: "content_filter", message: "filtered" } });
     const kusur = denetle(g); if (kusur) return yaz(400, { error: { message: kusur } });
     const son = g.messages.at(-1), araclar = (g.tools || []).map((t) => t.function.name); let cagri;
     if (son.role === "tool") { const once = g.messages.findLast((m) => m.role === "assistant").tool_calls.at(-1).function.name; const f = SENARYO[once]; if (f) cagri = f(JSON.parse(son.content)); }

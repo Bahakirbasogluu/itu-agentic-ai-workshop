@@ -100,7 +100,7 @@
     const olay = (o) => {
       if (benim.signal.aborted) return; bekleyen();
       if (o.tur === "bekliyor") ekle("bekle", `Model düşünüyor (${o.adim}. tur)`);
-      else if (o.tur === "sira") ekle("bekle", `Dakikalık ücretsiz sınır doldu, ${o.sn} saniye sonra kendiliğinden devam edecek`);
+      else if (o.tur === "sira") ekle("bekle", `Dakikalık sınır doldu, ${o.sn} saniye sonra kendiliğinden devam edecek`);
       else if (o.tur === "dusunce") ekle("dusunce", o.metin);
       else if (o.tur === "arac") kartlar[o.no] = ekle("cagri", el("div", "", el("b", "", o.ad), " aracını çağırdı"), liste(o.arg));
       else if (o.tur === "kapali") ekle("uyari", `${o.ad} aracı kapalı, agent bu bilgiye ulaşamadı.`);

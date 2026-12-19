@@ -2,6 +2,7 @@
    Foundry anahtarı yalnızca bu sunucudadır; katılımcı oda kodunu kullanır.
    Bağımlılık yok: node kopru/server.mjs */
 import http from "node:http";
+import https from "node:https";
 import { readFile } from "node:fs/promises";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { dirname, extname, join } from "node:path";
@@ -23,11 +24,29 @@ export function ayarOku(env) {
   return {
     adres: env.FOUNDRY_ADRES.replace(/\/+$/, "").replace(/\/openai\/v1$/, "") + "/openai/v1/chat/completions",
     anahtar: env.FOUNDRY_ANAHTAR, model: env.FOUNDRY_MODEL, kod: env.ODA_KODU, bitis,
-    toplam: sayi("TOPLAM_ISTEK", 6000), dakika: sayi("DAKIKA_ISTEK", 300), token: sayi("CEVAP_TOKEN", 3000),
+    toplam: sayi("TOPLAM_ISTEK", 6000), dakika: sayi("DAKIKA_ISTEK", 900), token: sayi("CEVAP_TOKEN", 3000),
   };
 }
 
-export function sunucuKur(ayar, { simdi = Date.now, getir = fetch } = {}) {
+/* Neden fetch değil: Node 26'nın fetch'i aynı adrese giden istekleri tek HTTP/2 bağlantısında sıraya koyuyor,
+   salon kalabalıkken herkes birbirini bekliyor. Burada eşzamanlı her istek kendi bağlantısını kullanır. */
+const BAGLANTI = { keepAlive: true, maxSockets: 256 };
+const YOL = { "http:": [http, new http.Agent(BAGLANTI)], "https:": [https, new https.Agent(BAGLANTI)] };
+function modeleGonder(adres, { headers, body, signal }, ikinci = false) {
+  const [modul, agent] = YOL[new URL(adres).protocol];
+  return new Promise((tamam, olmadi) => {
+    const r = modul.request(adres, { method: "POST", agent, signal, headers: { ...headers, "content-length": Buffer.byteLength(body) } }, (c) => {
+      const parcalar = [];
+      c.on("data", (p) => parcalar.push(p)); c.on("error", olmadi);
+      c.on("end", () => tamam({ durum: c.statusCode, bekle: c.headers["retry-after"], metin: Buffer.concat(parcalar).toString("utf8") }));
+    });
+    // Boşta beklerken karşı tarafın kapattığı bağlantıya denk gelirse bir kez yeniden dener.
+    r.on("error", (e) => (r.reusedSocket && e.code === "ECONNRESET" && !ikinci ? tamam(modeleGonder(adres, { headers, body, signal }, true)) : olmadi(e)));
+    r.end(body);
+  });
+}
+
+export function sunucuKur(ayar, { simdi = Date.now } = {}) {
   let toplam = 0, pencere = [];
   const ozet = (s) => createHash("sha256").update(s).digest();
   const kodDogru = (b) => timingSafeEqual(ozet(String(b || "").replace(/^Bearer\s+/i, "").trim().toUpperCase()), ozet(ayar.kod.toUpperCase()));
@@ -58,12 +77,12 @@ export function sunucuKur(ayar, { simdi = Date.now, getir = fetch } = {}) {
     const giden = { model: ayar.model, messages: g.messages, max_completion_tokens: ayar.token };
     if (Array.isArray(g.tools) && g.tools.length) giden.tools = g.tools.slice(0, 20);
     let y;
-    try { y = await getir(ayar.adres, { method: "POST", headers: { "content-type": "application/json", "api-key": ayar.anahtar }, body: JSON.stringify(giden), signal: AbortSignal.timeout(90_000) }); }
+    try { y = await modeleGonder(ayar.adres, { headers: { "content-type": "application/json", "api-key": ayar.anahtar }, body: JSON.stringify(giden), signal: AbortSignal.timeout(90_000) }); }
     catch { return hata(res, 504, "Model zamanında cevap vermedi."); }
-    if (y.status === 429) return hata(res, 429, "Model yoğun.", { "retry-after": y.headers.get("retry-after") || "15" });
-    const metin = await y.text();
-    if (!y.ok) { console.error("Foundry hatası", y.status, metin.slice(0, 500)); return hata(res, y.status === 400 ? 400 : 502, y.status === 400 ? "Model bu isteği kabul etmedi." : "Modele ulaşılamadı."); }
-    res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }); res.end(metin);
+    if (y.durum === 429) return hata(res, 429, "Model yoğun.", { "retry-after": y.bekle || "15" });
+    if (y.durum === 400 && y.metin.includes('"content_filter"')) return hata(res, 422, "Güvenlik filtresi bu isteği durdurdu.");
+    if (y.durum !== 200) { console.error("Foundry hatası", y.durum, y.metin.slice(0, 500)); return hata(res, y.durum === 400 ? 400 : 502, y.durum === 400 ? "Model bu isteği kabul etmedi." : "Modele ulaşılamadı."); }
+    res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }); res.end(y.metin);
   }
 
   return http.createServer(async (req, res) => {

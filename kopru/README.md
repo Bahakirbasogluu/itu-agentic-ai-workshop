@@ -22,8 +22,9 @@ node test/taklit-ortam.mjs 8788
 
 ## Foundry tarafında
 - Chat completions ve araç çağırma (tool calling) destekleyen bir model dağıt. `FOUNDRY_MODEL` modelin değil, **dağıtımın** adıdır.
-- Kota: 60 kişi için dakikada en az 300 istek ve 400 bin token hedefle. Bu bir varsayımdır: kişi başı dakikada bir çalıştırma ve çalıştırma başına yaklaşık 6 bin token.
-- Workshop bitince anahtarı yenile ya da kaynağı sil.
+- `gpt-5.6-luna` gibi, araç çağırmayı ek ayar istemeden destekleyen bir model seç. GPT-6 modelleri chat completions'ta araçla birlikte `reasoning_effort: none` ister ya da hiç çalışmaz; köprü bu ayarı göndermez ([kaynak](https://learn.microsoft.com/azure/foundry/openai/how-to/reasoning#tool-calling-with-reasoning-models)).
+- Kota: 60 kişi için dakikada 1,2-1,5 milyon token hedefle. Azure sınırı hesaplarken `CEVAP_TOKEN` değerinin tamamını sayar. Varsayım: kişi başı dakikada bir çalıştırma, çalıştırma başına 4 istek, istek başına 2 bin giriş ve 3 bin cevap tokenı.
+- Workshop bitince dağıtımı sil. Kaynağı başka uygulamalar da kullanıyorsa anahtarı yenilemeden önce sahipleriyle konuş; yenilemek onları da keser.
 
 ## Ayarlar
 | Ad | Anlamı |
@@ -34,5 +35,5 @@ node test/taklit-ortam.mjs 8788
 | `ODA_KODU` | 6-40 karakter, İngilizce harf, rakam ve tire |
 | `BITIS` | Kapanış saati, ör. `2026-12-24T21:00:00+03:00` |
 | `TOPLAM_ISTEK` | Bütün workshop için en fazla istek (varsayılan 6000) |
-| `DAKIKA_ISTEK` | Bütün salon için dakikada en fazla istek (varsayılan 300) |
+| `DAKIKA_ISTEK` | Bütün salon için dakikada en fazla istek (varsayılan 900) |
 | `CEVAP_TOKEN` | Bir cevabın en fazla uzunluğu (varsayılan 3000) |
