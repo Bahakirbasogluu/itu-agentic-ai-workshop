@@ -12,7 +12,8 @@ Hazırlayan: [Baha Kırbaşoğlu](https://github.com/Bahakirbasogluu)
 Bütün firma, kişi ve tutarlar uydurmadır.
 
 ## Başla
-- **Stüdyo:** repoyu indir (**Code > Download ZIP**), `index.html` dosyasını tarayıcıda aç. Kurulum yok. Demo modu anahtarsız çalışır.
+- **Stüdyo (tarayıcıda):** [stüdyoyu aç](https://itu-agentic-workshop.greenstone-88e642e0.westeurope.azurecontainerapps.io). Workshop modeli için oda kodu sahnede yazar ve 24 Aralık 2026 21.00'e kadar geçerlidir.
+- **Stüdyo (kendi bilgisayarında):** repoyu indir (**Code > Download ZIP**), `index.html` dosyasını tarayıcıda aç. Kurulum yok. Demo modu anahtarsız çalışır.
 - **Colab:** [agent_atolyesi.ipynb](https://colab.research.google.com/github/Bahakirbasogluu/itu-agentic-ai-workshop/blob/main/colab/agent_atolyesi.ipynb) ile aynı agent'ı Python'da sıfırdan yaz.
 
 ## Üç seviye

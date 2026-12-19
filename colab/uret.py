@@ -26,7 +26,7 @@ md('''## 1. Modeli bağla
 - `"workshop"`: sahnede gösterilen adresi ve oda kodunu ister.
 - `"gemini"`: kendi ücretsiz anahtarını ister ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)).''')
 kod('''SAGLAYICI = "demo"  # "demo", "workshop" ya da "gemini"
-WORKSHOP_ADRESI = ""  # sahnede yazan adres, ör. https://....azurewebsites.net
+WORKSHOP_ADRESI = "https://itu-agentic-workshop.greenstone-88e642e0.westeurope.azurecontainerapps.io"  # değişirse sahnedeki adresi yaz
 
 import getpass, inspect, json, time
 import requests

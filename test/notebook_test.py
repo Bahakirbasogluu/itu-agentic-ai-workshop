@@ -1,6 +1,6 @@
 """Notebook'un bütün hücrelerini sırayla çalıştırır: demo modunda ve çalışan bir köprüye karşı.
    python3 test/notebook_test.py [köprü adresi]"""
-import builtins, getpass, io, json, os, sys
+import builtins, getpass, io, json, os, re, sys
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -13,7 +13,7 @@ def kos(saglayici, adres="", cevap="e"):
     ns, cikti = {"__name__": "__main__"}, []
     for i, k in enumerate(KOD):
         if i == 0:
-            k = k.replace('SAGLAYICI = "demo"', f'SAGLAYICI = "{saglayici}"').replace('WORKSHOP_ADRESI = ""', f'WORKSHOP_ADRESI = "{adres}"')
+            k = re.sub('WORKSHOP_ADRESI = "[^"]*"', f'WORKSHOP_ADRESI = "{adres}"', k.replace('SAGLAYICI = "demo"', f'SAGLAYICI = "{saglayici}"'))
         b = io.StringIO()
         with redirect_stdout(b):
             exec(compile(k, f"hücre-{i}", "exec"), ns)
