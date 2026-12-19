@@ -1,5 +1,5 @@
 /* Akış listesi ve akış tuvali. Adımlar yukarıdan aşağı kendiliğinden yerleşir; artı düğmesi araya adım ekler. */
-import { agentBul, akisBul, alan, dugme, durum, el, eminMisin, ikon, ikonDugme, komut, pencere, tercih } from "./ortak.js";
+import { agentBul, akisBul, alan, dugme, durum, el, eminMisin, ikon, ikonDugme, komut, pencere, telefon, tercih } from "./ortak.js";
 import { ADIM_IKON, akisKos } from "./sohbet.js";
 import { paylas } from "./agentlar.js";
 
@@ -48,7 +48,7 @@ export function akisSayfasi(id, kayitGirdi) {
   const f = akisBul(id); if (!f) return el(".bos", ikon("akis"), el("p", "Bu akış artık yok."), el("a", { href: "#/akislar" }, "Akış listesine dön"));
   let adimlar = structuredClone(f.adimlar), secili = null, kontrol = null, sekme = "calistir"; const durumlar = new Map();
   const tuval = el(".tuval"), alanim = el(".tuval-kaydir", { tabindex: 0, "aria-label": "Akış tuvali" }, tuval), yan = el("section.akis-yan");
-  const girdi = el("textarea", { rows: 5, maxlength: 6000, value: kayitGirdi || f.ornek, "aria-label": "Akışın girdisi" }), iz = el("ol.iz"), ozet = el("p.soluk");
+  const girdi = el("textarea", { rows: telefon() ? 3 : 5, maxlength: 6000, value: kayitGirdi || f.ornek, "aria-label": "Akışın girdisi" }), iz = el("ol.iz"), ozet = el("p.soluk");
   const calis = dugme("Çalıştır", "ana", calistir, "oynat"), dur = dugme("Durdur", "ikincil", () => kontrol?.abort(), "dur"); dur.hidden = true;
 
   async function kaydet(yeniSecim) {
@@ -107,7 +107,7 @@ export function akisSayfasi(id, kayitGirdi) {
   }
   async function calistir() {
     const metin = girdi.value.trim(); if (kontrol || !metin) return; kontrol = new AbortController(); calis.hidden = true; dur.hidden = false; ozet.textContent = ""; iz.replaceChildren(); durumlar.clear(); ciz(); kok.classList.add("calisiyor");
-    const r = await akisKos({ akis: { ...f, ...akisBul(id), adimlar }, girdi: metin, kap: iz, iptal: kontrol, dugum: (d, x) => { durumlar.set(d, { ...durumlar.get(d), ...x }); ciz(); if (x.durum === "calisiyor" || x.durum === "bekliyor") tuval.querySelector(`[data-durum="${x.durum}"]:not(.paralel)`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }); } });
+    const r = await akisKos({ akis: { ...f, ...akisBul(id), adimlar }, girdi: metin, kap: iz, iptal: kontrol, dugum: (d, x) => { durumlar.set(d, { ...durumlar.get(d), ...x }); ciz(); if (x.durum === "calisiyor" || x.durum === "bekliyor") { const b = tuval.querySelector(`[data-durum="${x.durum}"]:not(.paralel)`), y = b && b.offsetTop * olcek, h = alanim.clientHeight; if (b && (y < alanim.scrollTop || y + 90 > alanim.scrollTop + h)) alanim.scrollTo({ top: y - h / 2, behavior: "smooth" }); } } });
     kontrol = null; calis.hidden = false; dur.hidden = true; kok.classList.remove("calisiyor"); ozet.textContent = `${(r.sure / 1000).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} sn, ${r.sayac.model} model çağrısı, ${r.sayac.token.toLocaleString("tr-TR")} token`;
   }
   const buyut = (n) => { olcek = Math.min(1.4, Math.max(0.5, Math.round((olcek + n) * 10) / 10)); tuval.style.zoom = olcek; };

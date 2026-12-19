@@ -1,5 +1,5 @@
 /* Sohbet kutusu, agent'ın adımlarının görünümü ve agent-to-agent haritası. */
-import { $, agentBul, baslikBul, dugme, durum, el, ikon, kayitYaz, yeniKimlik } from "./ortak.js";
+import { $, agentBul, baslikBul, dugme, durum, el, ikon, kayitYaz, telefon, yeniKimlik } from "./ortak.js";
 import { agentCalistir, akisCalistir } from "./motor.js";
 
 const deger = (v) => (Array.isArray(v) ? (v.length ? v.map(deger).join("\n") : "boş") : v && typeof v === "object" ? Object.entries(v).map(([k, x]) => `${k}: ${deger(x)}`).join(", ") : typeof v === "boolean" ? (v ? "evet" : "hayır") : String(v ?? ""));
@@ -61,7 +61,7 @@ export function sorKur(kap, iptal) {
     if (iptal.aborted) return coz(null);
     const bitir = (v) => { iptal.removeEventListener("abort", iptalEt); k.remove(); coz(v); }, iptalEt = () => bitir(null);
     const k = el("li.sor", el(".sor-baslik", ikon("el"), "Sıra sende"), govde, el(".dugmeler", dugmeler.map(([y, s, al]) => dugme(y, s, () => bitir(al())))));
-    iptal.addEventListener("abort", iptalEt); kap.append(k); k.scrollIntoView({ block: "center", behavior: "smooth" }); (odak || $("button", k)).focus({ preventScroll: true });
+    iptal.addEventListener("abort", iptalEt); kap.append(k); k.scrollIntoView({ block: telefon() ? "end" : "center", behavior: "smooth" }); if (!telefon()) (odak || $("button", k)).focus({ preventScroll: true }); // telefonda klavye kendiliğinden açılmasın, düğmeler görünsün
   })));
   return {
     async onay({ ad, arg, agent, soru }) {
@@ -78,11 +78,11 @@ export function sorKur(kap, iptal) {
 /* ---- agent-to-agent haritası ---- */
 export function haritaKur(lider, ekip) {
   const N = "http://www.w3.org/2000/svg", svg = document.createElementNS(N, "svg"), dugum = {}, cizgi = {}, calisan = {};
-  svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
-  const kok = el(".harita", { role: "img", "aria-label": `${lider.ad} şu agent'lara görev verebilir: ${ekip.map((a) => a.ad).join(", ")}` }, svg);
-  const koy = (a, x, y, b) => { const d = el(".harita-dugum" + (b ? ".lider" : ""), el(".harita-kutu", ikon(a.ikon)), el("b", a.ad), el("span", "bekliyor")); d.style.left = x + "%"; d.style.top = y + "%"; kok.append(d); dugum[a.id] = d; };
-  ekip.forEach((a, i) => { const x = ((i + 0.5) / ekip.length) * 100, p = document.createElementNS(N, "path"); p.setAttribute("d", `M50 26 C50 48 ${x} 40 ${x} 64`); p.setAttribute("vector-effect", "non-scaling-stroke"); svg.append(p); cizgi[a.id] = p; koy(a, x, 64); });
-  koy(lider, 50, 8, true);
+  svg.setAttribute("viewBox", "0 0 100 40"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
+  const kur = (a, b) => (dugum[a.id] = el(".harita-dugum" + (b ? ".lider" : ""), el(".harita-kutu", ikon(a.ikon)), el("b", a.ad), el("span", "bekliyor")));
+  ekip.forEach((a, i) => { const x = ((i + 0.5) / ekip.length) * 100, p = document.createElementNS(N, "path"); p.setAttribute("d", `M50 0 C50 24 ${x} 16 ${x} 40`); p.setAttribute("vector-effect", "non-scaling-stroke"); svg.append(p); cizgi[a.id] = p; });
+  const uyeler = el(".harita-uyeler", ekip.map((a) => kur(a))); uyeler.style.gridTemplateColumns = `repeat(${ekip.length},minmax(0,1fr))`;
+  const kok = el(".harita" + (ekip.length > 3 ? ".kalabalik" : ""), { role: "img", "aria-label": `${lider.ad} şu agent'lara görev verebilir: ${ekip.map((a) => a.ad).join(", ")}` }, kur(lider, true), svg, uyeler);
   const yaz = (id, s, metin) => { const d = dugum[id]; if (!d) return; d.dataset.durum = s; d.lastChild.textContent = metin; };
   return {
     kok,
@@ -102,7 +102,7 @@ export function yazKutusu({ ipucu, sol, yolla, durdur }) {
   const girdi = el("textarea", { rows: 1, maxlength: 6000, placeholder: ipucu, "aria-label": ipucu });
   const gonder = el("button.gonder", { type: "submit", "aria-label": "Gönder", title: "Gönder", disabled: true }, ikon("yukariok2")), dur = el("button.gonder", { type: "button", "aria-label": "Durdur", title: "Durdur", onclick: () => durdur?.() }, ikon("dur")); dur.hidden = true;
   const boy = () => { girdi.style.height = "auto"; girdi.style.height = Math.min(girdi.scrollHeight, 200) + "px"; gonder.disabled = !girdi.value.trim(); };
-  const ver = () => { const m = girdi.value.trim(); if (m && !gonder.hidden) { if (yolla(m) !== false) { girdi.value = ""; boy(); } } };
+  const ver = () => { const m = girdi.value.trim(); if (m && !gonder.hidden) { if (yolla(m) !== false) { girdi.value = ""; boy(); if (telefon()) girdi.blur(); } } };
   girdi.oninput = boy; girdi.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); ver(); } };
   const kok = el("form.yaz-kutu", { onsubmit: (e) => { e.preventDefault(); ver(); }, onclick: (e) => { if (e.target === e.currentTarget) girdi.focus(); } }, girdi, el(".yaz-alt", el(".yaz-sol", sol), gonder, dur));
   return { kok, girdi, yaz(m) { girdi.value = m; boy(); girdi.focus(); girdi.setSelectionRange(m.length, m.length); }, mesgul(m) { gonder.hidden = m; dur.hidden = !m; } };
@@ -147,7 +147,7 @@ export function agentSohbeti(agentId, { kayit, harita = true } = {}) {
   const ekip = agent.baglilar.map(agentBul).filter(Boolean), h = harita && ekip.length ? haritaKur(agent, ekip) : null;
   const s = sohbetKutusu({
     tur: "sohbet", hedef: agentId, ad: agent.ad, oneriler: agent.gorevler, kayit, harita: h, ust: h?.kok, ipucu: `${agent.ad} için bir mesaj yaz`, isaretler: ekip.length ? ["agent_calistir", "ekip"] : ["agent_calistir"],
-    bos: [el("span.karo.buyuk", ikon(agent.ikon)), el("p.bos-baslik", agent.ad), el("p", agent.aciklama)],
+    bos: h ? [el("p", agent.aciklama)] : [el("span.karo.buyuk", ikon(agent.ikon)), el("p.bos-baslik", agent.ad), el("p", agent.aciklama)], // ekipte ad ve ikon haritada zaten var
     calistir: (o) => { const a = agentBul(agentId); if (!a) throw Object.assign(new Error("Bu agent silinmiş."), { durum: 404 }); return agentCalistir({ ...o, agent: a, agentlar: durum.ben.agentlar }); },
   });
   return s;

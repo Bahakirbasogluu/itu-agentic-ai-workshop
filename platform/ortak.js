@@ -42,7 +42,7 @@ export function bildir(metin, eylem) {
 }
 export function pencere(baslik, govde, dugmeler = []) {
   return new Promise((coz) => {
-    const d = el("dialog.pencere", { "aria-label": baslik });
+    const d = el("dialog.pencere", { "aria-label": baslik, autofocus: true, tabindex: -1 });
     const kapat = (v) => { d.close(); d.remove(); coz(v); };
     d.append(el("header", el("h2", baslik), ikonDugme("Kapat", "kapat", () => kapat(null))), el(".pencere-govde", govde));
     if (dugmeler.length) d.append(el("footer", dugmeler.map(([y, s, al]) => dugme(y, s, async () => { const v = al ? await al() : true; if (v !== undefined) kapat(v); }))));
@@ -110,4 +110,35 @@ export function temaUygula(t) {
   const k = document.documentElement; for (const [a, v] of Object.entries(d)) k.style.setProperty("--" + a, v);
   k.style.fontSize = t.yazi_boyu + "px"; k.style.colorScheme = koyu ? "dark" : "light"; Object.assign(k.dataset, { desen: t.desen, menu: t.menu_yeri, yazi: t.yazi_tipi });
   if (!$(`link[data-yazi=${t.yazi_tipi}]`)) document.head.append(el("link", { rel: "stylesheet", "data-yazi": t.yazi_tipi, href: `https://fonts.googleapis.com/css2?family=${YAZI[t.yazi_tipi][1]}&display=swap` }));
+}
+
+/* ---- telefon ---- */
+export const telefon = () => matchMedia("(max-width:900px)").matches;
+/* Alttan açılan paneli aşağı çekerek kapatır. Liste en üstteyken listenin üzerinden de çekilebilir. */
+export function cekKapat(yuzey, kapat) {
+  let y0, x0, t0, dy = 0, uygun = false, aktif = false;
+  const sal = (y, sonra) => { yuzey.style.transition = "transform .2s ease-out"; yuzey.style.transform = y; setTimeout(() => { yuzey.style.transition = yuzey.style.transform = ""; sonra?.(); }, 200); };
+  yuzey.addEventListener("touchstart", (e) => {
+    const h = e.target, l = h.closest(".kaydir"); dy = 0; aktif = false;
+    uygun = telefon() && e.touches.length === 1 && !h.closest("textarea,input:not([type=checkbox]),select") && (!l || l.scrollTop <= 0);
+    ({ clientX: x0, clientY: y0 } = e.touches[0]); t0 = e.timeStamp;
+  }, { passive: true });
+  yuzey.addEventListener("touchmove", (e) => {
+    if (!uygun) return; dy = e.touches[0].clientY - y0; const dx = Math.abs(e.touches[0].clientX - x0);
+    if (!aktif) { if (dy < -3 || dx > Math.abs(dy)) { uygun = false; return; } if (dy < 3) return; aktif = true; yuzey.style.transition = "none"; }
+    if (e.cancelable) e.preventDefault(); yuzey.style.transform = `translateY(${Math.max(0, dy)}px)`;
+  }, { passive: false });
+  const bitir = (e) => { if (!aktif) return; aktif = uygun = false; const hiz = dy / Math.max(1, e.timeStamp - t0); dy > yuzey.offsetHeight * 0.28 || (hiz > 0.5 && dy > 40) ? sal("translateY(100%)", kapat) : sal("translateY(0)"); };
+  yuzey.addEventListener("touchend", bitir); yuzey.addEventListener("touchcancel", bitir);
+}
+/* Klavye açılınca ekran klavyenin üstünde kalan alana sığar; yazı kutusu klavyenin arkasında kalmaz. */
+export function klavyeyiIzle(kok) {
+  const v = window.visualViewport; if (!v) return; let en = 0;
+  const bak = () => {
+    en = Math.max(en, v.height); const acik = telefon() && en - v.height > 140 && /TEXTAREA|INPUT/.test(document.activeElement?.tagName || "");
+    kok.classList.toggle("klavye", acik); kok.style.setProperty("--yuk", acik ? v.height + "px" : ""); if (!acik) return;
+    scrollTo(0, 0); const o = document.activeElement, l = o.closest(".yaz-kutu") && o.closest(".sohbet")?.querySelector(".kaydir"); if (l) l.scrollTop = l.scrollHeight; else if (!o.closest(".yaz-kutu")) o.scrollIntoView({ block: "center" });
+  };
+  v.addEventListener("resize", bak); v.addEventListener("scroll", () => { if (kok.classList.contains("klavye")) scrollTo(0, 0); });
+  addEventListener("orientationchange", () => { en = 0; });
 }
