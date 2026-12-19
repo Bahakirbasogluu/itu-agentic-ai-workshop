@@ -31,8 +31,10 @@ export function sahteFoundry({ yogunHer = 0 } = {}) {
     const son = g.messages.at(-1), araclar = (g.tools || []).map((t) => t.function.name); let cagri;
     if (son.role === "tool") { const once = g.messages.findLast((m) => m.role === "assistant").tool_calls.at(-1).function.name; const f = SENARYO[once]; if (f) cagri = f(JSON.parse(son.content)); }
     else if (araclar.includes("musteri_bul")) cagri = ["musteri_bul", { eposta: "depo@egetekstil.example" }];
+    // Ekip lideri: önce iki üyeye aynı anda, sonra cevap
+    if (araclar.includes("agent_sor") && son.role === "user") { const ad = g.tools.find((t) => t.function.name === "agent_sor").function.parameters.properties.agent.enum; return yaz(200, { choices: [{ message: { role: "assistant", content: "Görevleri dağıtıyorum.", tool_calls: ad.slice(0, 2).map((x, i) => ({ id: "d" + n + i, type: "function", function: { name: "agent_sor", arguments: JSON.stringify({ agent: x, gorev: "bak" }) } })) } }], usage: { total_tokens: 10 } }); }
     if (cagri && !araclar.includes(cagri[0])) cagri = null;
-    yaz(200, { choices: [{ message: cagri ? { role: "assistant", content: null, refusal: null, tool_calls: [{ id: "c" + n, type: "function", function: { name: cagri[0], arguments: JSON.stringify(cagri[1]) } }] } : { role: "assistant", content: "hazır", refusal: null } }], usage: { total_tokens: Math.ceil(JSON.stringify(g).length / 3) } });
+    yaz(200, { choices: [{ message: cagri ? { role: "assistant", content: null, refusal: null, tool_calls: [{ id: "c" + n, type: "function", function: { name: cagri[0], arguments: JSON.stringify(cagri[1]) } }] } : { role: "assistant", content: g.messages[0].content?.includes("EVET ya da HAYIR") ? (son.content.includes("kötü") ? "HAYIR" : "EVET") : "hazır", refusal: null } }], usage: { total_tokens: Math.ceil(JSON.stringify(g).length / 3) } });
   });
   return { s, gelen, sayi: () => n };
 }

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Agent Stüdyosu | İTÜ Agentic AI Workshop</title>
+<meta name="description" content="Bir AI agent'ı düzenle, çalıştır ve her adımını izle.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..900&display=swap">
+<link rel="stylesheet" href="style.css?v=12">
+</head>
+<body data-sekme="tasarla">
+<header class="ust">
+  <div class="marka"><span class="etiket">WORKSHOP</span><h1>Agent Stüdyosu</h1></div>
+  <div class="ust-sag">
+    <button id="yardimAc" class="duz">Takıldın mı?</button>
+    <button id="modAc" class="mod"><span id="modAd">Demo modu</span><span id="modAlt">Canlıya geç</span></button>
+  </div>
+</header>
+
+<nav id="sektorler" class="sektorler" aria-label="Sektörler"></nav>
+<p id="paylasimNotu" class="serit" hidden></p>
+
+<main>
+  <section class="tasarla" aria-labelledby="ajanBaslik">
+    <div class="vaka-ust"><h2 id="vakaBaslik"></h2><p id="vakaOzet"></p></div>
+    <div class="satir-baslik"><h3 id="ajanBaslik">Agent</h3><button id="sifirla" class="duz">İlk haline dön</button></div>
+    <label>Adı<input id="ajanAd" maxlength="60" autocomplete="off"></label>
+    <label>Rolü<textarea id="ajanRol" rows="3" maxlength="1500"></textarea></label>
+    <label>Talimatı<textarea id="ajanTalimat" rows="8" maxlength="4000"></textarea></label>
+    <label id="bilgiAlani" hidden>Bilgi notu <small>Her satır ayrı bir bilgi. Gerçek kişisel veri girme.</small><textarea id="ajanBilgi" rows="6" maxlength="4000"></textarea></label>
+    <p id="demoNotu" class="not">Demo modunda araçlar ve onaylar sonucu değiştirir; rol ve talimat yalnızca canlı modda etkili olur.</p>
+    <h3>Araçları</h3>
+    <div id="araclar" class="araclar"></div>
+    <details><summary>Modele tam olarak ne gidiyor?</summary><pre id="sistemMetni"></pre></details>
+    <button id="paylas" class="ikincil">Agent'ın linkini kopyala</button>
+  </section>
+
+  <section class="calistir" aria-labelledby="gorevBaslik">
+    <div class="satir-baslik"><h3 id="gorevBaslik">Görev</h3><span id="adimBilgi" class="soluk"></span></div>
+    <div id="gorevler" class="gorevler"></div>
+    <textarea id="gorev" rows="7" maxlength="6000" aria-label="Görev metni"></textarea>
+    <p id="gorevNotu" class="not" hidden></p>
+    <div class="dugmeler"><button id="calistir" class="ana">Çalıştır</button><button id="durdur" class="ikincil" hidden>Durdur</button></div>
+    <ol id="iz" class="iz" aria-live="polite"></ol>
+    <div class="dene"><h3>Denenecekler</h3><ul id="dene"></ul><p>Kod yazmak istersen aynı agent'ı <a href="https://colab.research.google.com/github/Bahakirbasogluu/itu-agentic-ai-workshop/blob/main/colab/agent_atolyesi.ipynb" target="_blank" rel="noopener">Colab'de sıfırdan kur</a>.</p></div>
+  </section>
+</main>
+
+<nav class="alt-sekme" aria-label="Görünüm">
+  <button data-git="tasarla">Tasarla</button><button data-git="calistir">Çalıştır</button>
+</nav>
+
+<dialog id="modPenceresi">
+  <form method="dialog"><button class="kapat" aria-label="Kapat">×</button></form>
+  <h2>Canlı mod</h2>
+  <p>Agent'ın gerçek bir modelle çalışsın.</p>
+  <div id="kaynakSec" class="kaynak" role="group" aria-label="Model kaynağı" hidden><button data-kaynak="oda">Workshop modeli</button><button data-kaynak="gemini">Kendi Gemini anahtarım</button></div>
+  <div id="odaAlani" hidden><label>Oda kodu<input id="odaKodu" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="Sahnedeki ekranda yazıyor"></label></div>
+  <div id="geminiAlani">
+    <ol>
+      <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> sayfasını aç, Google hesabınla gir.</li>
+      <li>Yeni bir API anahtarı oluştur ve kopyala. Ödeme bilgisi ekleme.</li>
+      <li>Buraya yapıştır.</li>
+    </ol>
+    <label>API anahtarı<input id="anahtar" type="password" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <label id="modelAlani" hidden>Model<select id="model"></select></label>
+  <p id="modDurum" class="not" role="status"></p>
+  <div class="dugmeler"><button id="baglan" class="ana">Bağlan</button><button id="demoyaDon" class="ikincil" hidden>Demo moduna dön</button></div>
+  <p id="gizlilik" class="soluk"></p>
+</dialog>
+
+<dialog id="yardim">
+  <form method="dialog"><button class="kapat" aria-label="Kapat">×</button></form>
+  <h2>Takıldın mı?</h2>
+  <dl>
+    <dt>Canlı moda geçemedim</dt><dd>Workshop modeli açıksa oda koduyla gir. Değilse demo modunda devam et: araçları ve onayları değiştirip sonucu izleyebilirsin. Canlı denemeyi yanındakiyle yap.</dd>
+    <dt>Kullanım sınırına takıldım</dt><dd>Stüdyo bekleyip kendiliğinden devam eder. Günlük sınır dolduysa sağ üstten başka bir Flash-Lite modeli seç.</dd>
+    <dt>Agent aracı kullanmıyor</dt><dd>Aracın açık olduğuna bak, sonra talimata ne zaman kullanması gerektiğini yaz.</dd>
+    <dt>Agent bekliyor</dt><dd>Sarı kutuda senden onay ya da cevap istiyor olabilir.</dd>
+    <dt>Baştan başlamak istiyorum</dt><dd>Agent başlığının yanındaki "İlk haline dön" düğmesine bas.</dd>
+  </dl>
+</dialog>
+<div id="bildirim" class="bildirim" role="status"></div>
+
+<script src="../vakalar.js?v=12"></script>
+<script src="../agent.js?v=12"></script>
+<script src="app.js?v=12"></script>
+</body>
+</html>

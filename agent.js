@@ -4,6 +4,8 @@
    3) model araç istemeyene ya da adım sınırı dolana kadar tekrarla */
 (function (kok) {
   "use strict";
+  // Köprünün adresi bu dosyanın bulunduğu klasördür; basit/ altından açılınca da doğru yere gider.
+  const KOPRU = typeof document !== "undefined" && document.currentScript?.src ? new URL(".", document.currentScript.src).href : "";
   const API = "https://generativelanguage.googleapis.com/v1beta";
   const TERCIH = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"];
 
@@ -46,7 +48,7 @@
   /* Workshop köprüsü: OpenAI uyumlu istek, anahtar yerine oda kodu. */
   async function odaIstegi(kod, govde, iptal) {
     let c;
-    try { c = await fetch("v1/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + encodeURIComponent(kod) }, body: JSON.stringify(govde), signal: iptal }); }
+    try { c = await fetch(KOPRU + "v1/chat/completions", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + encodeURIComponent(kod) }, body: JSON.stringify(govde), signal: iptal }); }
     catch (e) { if (e.name === "AbortError") throw e; throw new AgentHatasi("Workshop modeline ulaşılamadı. İnternet bağlantını kontrol et ya da demo moduna geç."); }
     const j = await c.json().catch(() => ({}));
     if (c.ok) return j;
@@ -55,7 +57,7 @@
     throw h;
   }
   async function odaVarMi() {
-    try { const c = await fetch("v1/durum", { cache: "no-store" }); return c.ok ? await c.json() : null; } catch { return null; }
+    try { const c = await fetch(KOPRU + "v1/durum", { cache: "no-store" }); return c.ok ? await c.json() : null; } catch { return null; }
   }
   const odaDene = (kod) => odaIstegi(kod, { messages: [{ role: "user", content: "Yalnızca 'hazır' yaz." }] });
 

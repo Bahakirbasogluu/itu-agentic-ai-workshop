@@ -1,8 +1,8 @@
 {
   "name": "itu-agentic-ai-workshop",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "type": "commonjs",
+  "type": "module",
   "engines": { "node": ">=20" },
-  "scripts": { "start": "node kopru/server.mjs", "test": "node --test test/studyo.test.mjs" }
+  "scripts": { "start": "node kopru/server.mjs", "test": "node --test test/studyo.test.mjs test/platform.test.mjs" }
 }

@@ -1,53 +1,60 @@
 # İTÜ Agentic AI Workshop
 
-İTÜ Yapay Zeka Kulübü'nün 24 Aralık 2026 tarihli Agentic AI workshop'unun uygulama dosyaları. İki bölümden oluşur:
+İTÜ Yapay Zeka Kulübü'nün 24 Aralık 2026 tarihli Agentic AI workshop'unun uygulama dosyaları.
 
-- **Agent Stüdyosu:** hazır agent'ları çalıştırma, talimatını ve araçlarını değiştirme, her adımını izleme. Kod gerekmez.
-- **Colab:** aynı agent'ı Python ile sıfırdan yazma.
+**Agent Stüdyosu**, herkesin kendi hesabıyla girip agent kurduğu küçük bir platformdur:
+
+- **Agent:** rolü, talimatı, araçları ve onay kuralı. Her adımını izleyebilirsin.
+- **Agent ekibi:** bir lider agent işi diğerlerine dağıtır (agent-to-agent).
+- **Akış:** agent, koşul, paralel kol ve insan onayı adımlarını tuvalde dizersin.
+- **Arayüz asistanı:** ekranını değiştiren agent. "Bana sipariş sayfası yap" dersin, MCP araçlarıyla yapar.
+- **Vitrin:** agent'ını ya da akışını sınıfla paylaşırsın.
 
 Hazırlayan: [Baha Kırbaşoğlu](https://github.com/Bahakirbasogluu)
 
-![Agent Stüdyosu ekranı](gorsel/studyo.png)
+![Arayüz asistanının kurduğu sipariş sayfası](gorsel/studyo.png)
 
-Bütün firma, kişi ve tutarlar uydurmadır.
+| Agent ekibi | Akış |
+|---|---|
+| ![Kredi ekip lideri iki analiste aynı anda görev veriyor](gorsel/ekip.png) | ![Kredi başvurusu akışı insan onayı bekliyor](gorsel/akis.png) |
+
+Bütün firma, kişi ve tutarlar uydurmadır. Araçlar örnek veriyle çalışır, gerçek bir sisteme bağlı değildir.
 
 ## Başla
-- **Stüdyo (tarayıcıda):** [stüdyoyu aç](https://itu-agentic-workshop.greenstone-88e642e0.westeurope.azurecontainerapps.io). Workshop modeli için oda kodu sahnede yazar ve 24 Aralık 2026 21.00'e kadar geçerlidir.
-- **Stüdyo (kendi bilgisayarında):** repoyu indir (**Code > Download ZIP**), `index.html` dosyasını tarayıcıda aç. Kurulum yok. Demo modu anahtarsız çalışır.
-- **Colab:** [agent_atolyesi.ipynb](https://colab.research.google.com/github/Bahakirbasogluu/itu-agentic-ai-workshop/blob/main/colab/agent_atolyesi.ipynb) ile aynı agent'ı Python'da sıfırdan yaz.
+- **Workshop'ta:** [stüdyoyu aç](https://itu-agentic-workshop.greenstone-88e642e0.westeurope.azurecontainerapps.io), sahnedeki oda koduyla hesap aç. Model 24 Aralık 2026 21.00'e kadar açık; hesaplar workshop'tan sonra silinir.
+- **Kendi bilgisayarında:** Node 20 ya da üstü ve Azure AI Foundry'de bir model gerekir. Kurulum: [`kopru/README.md`](kopru/README.md).
+- **Hesapsız, internetsiz:** repoyu indir, [`basit/index.html`](basit/index.html) dosyasını tarayıcıda aç. Sektör agent'ları kayıtlı cevaplarla çalışır; istersen kendi [Gemini anahtarını](https://aistudio.google.com/apikey) bağlarsın.
+- **Python ile:** [Colab'de](https://colab.research.google.com/github/Bahakirbasogluu/itu-agentic-ai-workshop/blob/main/colab/agent_atolyesi.ipynb) aynı agent'ı sıfırdan yaz.
 
 ## Üç seviye
-1. **Kod yok (stüdyo):** talimatı değiştir, bir aracı kapat, onay kuralını kaldır. Sonuç nasıl değişti?
-2. **Biraz Python (Colab, görev A ve B):** agent'a yeni bir araç yaz.
-3. **İleri (Colab, görev C):** cevabı denetleyen ikinci bir agent bağla ya da kendi agent'ını kur.
-
-## Vakalar
-| Sektör | Agent ne yapar | İnsan nerede karar verir |
-|---|---|---|
-| Lojistik | Maildeki talebi siparişe çevirir, eksik bilgiyi sorar | Sipariş açma |
-| Bankacılık | Belgeleri ve haberleri inceler, gerekçeli öneri yazar | Önerinin kaydı ve kredi kararı |
-| İnsan kaynakları | Politikadan kaynaklı cevap verir, izin talebi hazırlar | Talep ve hassas konular |
-| İlaç ve üretim | Sonuçları limitlerle karşılaştırır, sapmayı raporlar | Partinin serbest bırakılması |
+1. **Hazır agent'lar:** birini çalıştır, bir aracını kapatıp karşılaştır, asistana görünümü değiştirt.
+2. **Kendi agent'ın:** asistana kurdur, talimatını ve araçlarını düzelt, ona bir sayfa yap.
+3. **Ekip ve akış:** agent ekibi kur, koşullu ve onaylı bir akış çiz, platforma MCP ile bağlan.
 
 ## Nasıl çalışıyor?
-- [`agent.js`](agent.js): agent döngüsü. Modele sor, aracı çalıştır, sonucu geri ver, tekrarla.
-- [`vakalar.js`](vakalar.js): vakalar, araçlar ve örnek veriler. Yeni araç eklemek için buraya bak.
-- [`app.js`](app.js): arayüz.
-- [`kopru/`](kopru/README.md): workshop modelini oda koduyla açan küçük sunucu.
+| Dosya | Ne yapar |
+|---|---|
+| [`platform/motor.js`](platform/motor.js) | Agent döngüsü, agent-to-agent ve akış. Önce buraya bak |
+| [`platform/asistan.js`](platform/asistan.js) | Arayüz asistanının talimatı ve MCP araçlarına bağlanması |
+| [`kopru/komutlar.mjs`](kopru/komutlar.mjs) | Alanı değiştiren bütün komutlar, şemaları ve denetimi |
+| [`kopru/mcp.mjs`](kopru/mcp.mjs) | MCP sunucusu |
+| [`vakalar.js`](vakalar.js) | Sektör agent'ları, araçlar ve örnek veriler |
 
-## Model seçenekleri
-| Mod | Ne gerekir | Nereye gider |
-|---|---|---|
-| Demo | Hiçbir şey | Model çağrılmaz, adımlar kayıtlıdır; araçlar gerçekten çalışır |
-| Kendi Gemini anahtarın | [Google AI Studio](https://aistudio.google.com/apikey) anahtarı | Tarayıcından doğrudan Google'a |
-| Workshop modeli | Sahnedeki oda kodu | Workshop sunucusu üzerinden modele |
+Düğmeler, arayüz asistanı ve dışarıdaki bir MCP istemcisi aynı komutları kullanır. Komutlar yalnızca tanımlı alanları kabul eder: asistan ekrana HTML ya da kod yazamaz.
 
-Kişisel ya da gizli bilgi yazma.
+## MCP ile bağlan
+Stüdyoda **MCP** menüsünden kişisel anahtarını üret, çıkan komutu kendi istemcinde çalıştır. Sunucu MCP'nin 2026-07-28 sürümünü ve `initialize` kullanan önceki sürümleri konuşur.
+
+## Gizlilik
+- Her hesap yalnızca kendi alanını görür. Eğitmen ilerlemeyi ve istek sayısını görür, sohbetleri ve agent'ları göremez.
+- E-posta ve gerçek ad istenmez. Şifreler düz metin saklanmaz.
+- Yazdıkların modele gider. Kişisel ya da gizli bilgi yazma.
 
 ## Test
 ```bash
 npm test
 ```
-Notebook'un bütün hücreleri için: `python3 test/notebook_test.py`
-
-Gerçek modelle bütün vakalar için, köprü çalışırken: `node --env-file=kopru/.env test/canli.mjs http://localhost:8080 3`
+Gerçek modelle, sunucu çalışırken:
+```bash
+node --env-file=kopru/.env test/canli-platform.mjs http://localhost:8080 2 8
+```

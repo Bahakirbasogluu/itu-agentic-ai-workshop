@@ -1,0 +1,108 @@
+/* Ortak parçalar: öğe kurma, ikon, sunucu istekleri, tema ve durum.
+   Kullanıcıdan ya da modelden gelen her metin textContent ile yazılır; HTML olarak yorumlanmaz. */
+import { YOLLAR } from "./ikonlar.js";
+
+export const $ = (s, k = document) => k.querySelector(s);
+/* el("button.ana", { onclick }, "Kaydet") */
+export function el(tanim, ozellik, ...icerik) {
+  const [etiket, ...sinif] = tanim.split("."), e = document.createElement(etiket || "div");
+  if (sinif.length) e.className = sinif.join(" ");
+  if (ozellik instanceof Node || typeof ozellik !== "object" || ozellik === null || Array.isArray(ozellik)) { icerik.unshift(ozellik); ozellik = null; }
+  for (const [k, v] of Object.entries(ozellik || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "value" || k === "checked") e[k] = v;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  e.append(...icerik.flat(Infinity).filter((x) => x != null && x !== false));
+  return e;
+}
+export function ikon(ad, sinif = "") {
+  const N = "http://www.w3.org/2000/svg", s = document.createElementNS(N, "svg");
+  for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", class: "ikon " + sinif })) s.setAttribute(k, v);
+  for (const [t, o] of YOLLAR[ad] || YOLLAR.yildiz) { const p = document.createElementNS(N, t); for (const [k, v] of Object.entries(o)) p.setAttribute(k, v); s.append(p); }
+  return s;
+}
+export const dugme = (yazi, sinif, onclick, i) => el("button" + (sinif ? "." + sinif : ""), { type: "button", onclick }, i && ikon(i), yazi && el("span", yazi));
+export const ikonDugme = (ad, i, onclick, sinif = "simge") => el("button." + sinif, { type: "button", onclick, "aria-label": ad, title: ad }, ikon(i));
+export const alan = (etiket, girdi, not) => el("label.alan", el("span", etiket), not && el("small", not), girdi);
+export const zaman = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? "az önce" : s < 3600 ? `${Math.floor(s / 60)} dk önce` : new Date(t).toLocaleString("tr-TR", s < 86400 ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); };
+export const yeniKimlik = () => "k_" + [...crypto.getRandomValues(new Uint8Array(9))].map((b) => b.toString(36).padStart(2, "0")).join("").slice(0, 16);
+export const doldur = (sablon, deger) => String(sablon || "").replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (t, ad) => { const k = ad.toLocaleLowerCase("tr"); return k in deger ? String(deger[k] ?? "") : t; });
+
+/* ---- bildirim ve pencere ---- */
+let bildirimSaati;
+export function bildir(metin, eylem) {
+  const b = $("#bildirim"); b.replaceChildren(el("span", metin), eylem ? dugme(eylem[0], "", () => { b.classList.remove("acik"); eylem[1](); }) : "");
+  b.classList.add("acik"); clearTimeout(bildirimSaati); bildirimSaati = setTimeout(() => b.classList.remove("acik"), eylem ? 7000 : 3200);
+}
+export function pencere(baslik, govde, dugmeler = []) {
+  return new Promise((coz) => {
+    const d = el("dialog.pencere", { "aria-label": baslik });
+    const kapat = (v) => { d.close(); d.remove(); coz(v); };
+    d.append(el("header", el("h2", baslik), ikonDugme("Kapat", "kapat", () => kapat(null))), el(".pencere-govde", govde));
+    if (dugmeler.length) d.append(el("footer", dugmeler.map(([y, s, al]) => dugme(y, s, async () => { const v = al ? await al() : true; if (v !== undefined) kapat(v); }))));
+    d.addEventListener("cancel", (e) => { e.preventDefault(); kapat(null); });
+    document.body.append(d); d.showModal();
+  });
+}
+export const eminMisin = (baslik, metin, evet = "Sil") => pencere(baslik, el("p", metin), [[evet, "tehlike"], ["Vazgeç", "ikincil", () => null]]);
+
+/* ---- sunucu ---- */
+export class SunucuHatasi extends Error { constructor(m, durum, bekle) { super(m); this.durum = durum; this.bekle = bekle; } }
+export async function iste(yol, { method = "GET", govde, iptal, baslik } = {}) {
+  let c;
+  try { c = await fetch(yol, { method, signal: iptal, cache: "no-store", headers: { ...(govde !== undefined ? { "content-type": "application/json" } : {}), ...baslik }, body: govde !== undefined ? JSON.stringify(govde) : undefined }); }
+  catch (e) { if (e.name === "AbortError") throw e; throw new SunucuHatasi("Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.", 0); }
+  const j = await c.json().catch(() => ({}));
+  if (c.ok) return j;
+  if (c.status === 401 && durum.ben && !/giris|kayit-ol/.test(yol)) { durum.ben = null; yay("oturum"); }
+  throw new SunucuHatasi(j.error?.message || "Beklenmeyen bir hata oldu.", c.status, Number(c.headers.get("retry-after")) || undefined);
+}
+
+/* ---- durum ---- */
+export const durum = { ben: null, sozluk: null, canli: {}, sayfa: "ana" };
+const dinleyen = {};
+export const dinle = (ad, f) => (dinleyen[ad] ||= new Set()).add(f);
+export const yay = (ad, v) => dinleyen[ad]?.forEach((f) => f(v));
+export const agentBul = (id) => durum.ben?.agentlar.find((a) => a.id === id);
+export const akisBul = (id) => durum.ben?.akislar.find((a) => a.id === id);
+export function benYaz(ben, hedef) { durum.ben = ben; temaUygula(ben.arayuz.tema); yay("ben", hedef); }
+export const yenile = async (hedef) => benYaz(await iste("api/ben"), hedef);
+/* Arayüzdeki düğmeler de agent'ların kullandığı komutları kullanır. */
+export async function komut(ad, arg, sessiz) {
+  try { const r = await iste("api/komut", { method: "POST", govde: { ad, arg } }); if (!sessiz) benYaz(r.ben, r.hedef); else durum.ben = r.ben; return r; }
+  catch (e) { bildir(e.message); return null; }
+}
+export const geriAl = async () => { const r = await komut("geri_al", {}); if (r) bildir(r.ozet); };
+export async function kayitYaz(k) {
+  let g = { ...k }; // uzun çalışmalarda önce model geçmişinin başı, sonra araç sonuçları kısaltılır
+  while (JSON.stringify(g).length > 110_000 && g.mesajlar?.length) { const i = g.mesajlar.findIndex((m, n) => n > 0 && m.role === "user"); g = { ...g, mesajlar: i < 0 ? [] : g.mesajlar.slice(i) }; }
+  if (JSON.stringify(g).length > 110_000) g.ogeler = g.ogeler.slice(-40);
+  try {
+    const r = await iste("api/kayit/" + k.id, { method: "PUT", govde: g });
+    const { ogeler, mesajlar, isaretler, ...o } = g, l = durum.ben.kayitlar.filter((x) => x.id !== k.id); durum.ben.kayitlar = [{ ...o, zaman: Date.now() }, ...l].slice(0, 40); durum.ben.ilerleme = r.ilerleme; yay("kayit");
+  } catch (e) { console.warn("Kayıt yazılamadı:", e.message); }
+}
+
+/* ---- tema ---- */
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const hex = (r) => "#" + r.map((x) => Math.round(x).toString(16).padStart(2, "0")).join("");
+export const karis = (a, b, o) => hex(rgb(a).map((x, i) => x * (1 - o) + rgb(b)[i] * o));
+const isik = (h) => rgb(h).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+export const kontrast = (a, b) => { const [x, y] = [isik(a), isik(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+const okunur = (on, arka, hedef, oran) => { let r = on; for (let i = 1; i <= 20 && kontrast(r, arka) < oran; i++) r = karis(on, hedef, i / 20); return r; };
+const YAZI = { afis: ["Archivo", "Archivo:wdth,wght@75..100,400..900"], serif: ["Source Serif 4", "Source+Serif+4:wght@400..900"], yuvarlak: ["Nunito", "Nunito:wght@400..900"], daktilo: ["IBM Plex Mono", "IBM+Plex+Mono:wght@400;500;700"] };
+export function temaUygula(t) {
+  const zemin = t.zemin || (t.mod === "koyu" ? "#121113" : "#f2f1f4"), koyu = kontrast(zemin, "#ffffff") > kontrast(zemin, "#000000");
+  const yazi = koyu ? "#f6f4f9" : "#000000", yuzey = koyu ? karis(zemin, "#ffffff", 0.08) : karis(zemin, "#ffffff", 0.9), siyah = kontrast(t.vurgu, "#000000") >= kontrast(t.vurgu, "#ffffff");
+  const d = {
+    zemin, yazi, yuzey, cizgi: karis(yuzey, yazi, koyu ? 0.2 : 0.13), soluk: okunur(karis(zemin, yazi, 0.6), zemin, yazi, 4.6), vurgu: t.vurgu, "vurgu-yazi": siyah ? "#000000" : "#ffffff", "vurgu-acik": karis(yuzey, t.vurgu, koyu ? 0.22 : 0.2), "vurgu-metin": okunur(t.vurgu, yuzey, yazi, 4.6),
+    yesil: koyu ? "#8bd6a2" : "#1b7442", kirmizi: koyu ? "#ff9d8c" : "#b3321b", mor: koyu ? "#c5b8f5" : "#5c48b8",
+    kose: { keskin: "0px", yumusak: "8px", yuvarlak: "20px" }[t.kose], "kose-kucuk": { keskin: "0px", yumusak: "6px", yuvarlak: "14px" }[t.kose], bosluk: t.yogunluk === "sik" ? "12px" : "20px",
+    "yazi-ailesi": `"${YAZI[t.yazi_tipi][0]}", "Helvetica Neue", Arial, sans-serif`,
+  };
+  const k = document.documentElement; for (const [a, v] of Object.entries(d)) k.style.setProperty("--" + a, v);
+  k.style.fontSize = t.yazi_boyu + "px"; k.style.colorScheme = koyu ? "dark" : "light"; Object.assign(k.dataset, { desen: t.desen, menu: t.menu_yeri, yazi: t.yazi_tipi });
+  if (!$(`link[data-yazi=${t.yazi_tipi}]`)) document.head.append(el("link", { rel: "stylesheet", "data-yazi": t.yazi_tipi, href: `https://fonts.googleapis.com/css2?family=${YAZI[t.yazi_tipi][1]}&display=swap` }));
+}
