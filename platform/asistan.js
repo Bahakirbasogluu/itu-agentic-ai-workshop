@@ -26,6 +26,7 @@ export function asistanMetni(ben, ekran) {
 Kurallar:
 - İstenen değişikliği hemen yap. Küçük eksiklerde makul seçimi kendin yap, soru sorma.
 - Yalnızca istenen şeyi değiştir, gerisine dokunma.
+- Kur, yap, oluştur ya da ekle denirse yenisini oluştur; benzeri olsa bile var olan agent'ı, akışı ya da sayfayı değiştirme. Var olanı yalnızca kullanıcı onu kastediyorsa güncelle. Uygun bir agent varsa yeni akışta olduğu gibi kullanabilirsin.
 - Araç hata döndürürse hatayı oku, düzelt ve yeniden dene. Araç başarılı olmadan yaptım deme.
 - Araçların yapamadığı bir şey istenirse bunu açıkça söyle ve yapılabilecek en yakın şeyi öner.
 - Agent kurarken önce kütüphanedeki uygun araçları kullan. Yoksa ozel_araclar ile gerçekçi ama uydurma örnek veri döndüren araçlar tanımla. Talimatı kısa ve kural kural yaz, 2-3 hazır görev ekle.
