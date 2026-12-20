@@ -23,19 +23,22 @@ Bütün veriler uydurmadır. Kişisel ya da gizli bilgi yazma.''')
 
 md('''## 1. Bağlan
 
-Stüdyoda **Kod > Döngüyü kur > Colab'da aç > Bağlantımı kopyala** de. Hücreyi çalıştır, sorunca yapıştır. Model bu bağlantıyla çalışır, ayrıca anahtar gerekmez.
+Stüdyoda **Kod > Döngüyü kur > Colab'da aç > Bağlantımı kopyala** de. Aşağıdaki hücreyi çalıştır, çıkan kutuya yapıştır, **Enter**'a bas. Model bu bağlantıyla çalışır, ayrıca anahtar gerekmez.
+
+Google, defterin GitHub'dan geldiğini söyleyen bir uyarı gösterirse **Yine de çalıştır** de.
 
 - Bağlantın yoksa sahnedeki **oda kodunu** yazabilirsin.
-- Boş bırakırsan **kayıtlı cevaplarla** devam edersin.
-- Workshop'tan sonra ilk satırı `"gemini"` yap ve kendi ücretsiz anahtarını gir ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)).''')
-kod('''SAGLAYICI = "workshop"  # workshop'tan sonra: "gemini"
+- Kutuyu boş bırakırsan **kayıtlı cevaplarla** devam edersin.
+- Workshop'tan sonra `SAGLAYICI` listesinden `gemini` seç ve kendi ücretsiz anahtarını gir ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)).''')
+kod('''#@title Bağlan { display-mode: "form" }
+SAGLAYICI = "workshop"  #@param ["workshop", "gemini"]
 WORKSHOP_ADRESI = "https://itu-agentic-workshop.greenstone-88e642e0.westeurope.azurecontainerapps.io"
 
 import getpass, inspect, json, time
 import requests
 
 STUDYO, MODEL = "", None
-BAGLANTI = getpass.getpass("Gemini anahtarın: " if SAGLAYICI == "gemini" else "Bağlantın ya da oda kodu (boş: kayıtlı cevaplar): ").strip()
+BAGLANTI = getpass.getpass("Gemini anahtarın: " if SAGLAYICI == "gemini" else "Bağlantın: ").strip()
 if not BAGLANTI:
     SAGLAYICI = "demo"
 elif SAGLAYICI == "gemini":
@@ -342,6 +345,8 @@ for i, (tur, s) in enumerate(H):
     h = {"cell_type": tur, "id": f"h{i:02d}", "metadata": {}, "source": s.splitlines(keepends=True)}
     if tur == "code":
         h.update(execution_count=None, outputs=[])
+        if "display-mode" in s:
+            h["metadata"]["cellView"] = "form"  # Colab'da kod kapalı gelir, çift tıklayınca açılır
     hucreler.append(h)
 Path(__file__).with_name("agent_atolyesi.ipynb").write_text(json.dumps({
     "nbformat": 4, "nbformat_minor": 5, "cells": hucreler,

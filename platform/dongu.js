@@ -126,7 +126,10 @@ function colabPenceresi() {
         "ol",
         el("li", dugme("Bağlantımı kopyala", "ikincil", kopyala, "kopya")),
         el("li", el("a.ikincil", { href: COLAB, target: "_blank", rel: "noopener" }, ikon("ayri"), "Colab'ı aç")),
-        el("li", "İlk hücreyi çalıştır, sorunca yapıştır. Sonra hücreleri sırayla çalıştır."),
+        el(
+          "li",
+          "İlk hücreyi çalıştır. Google uyarı gösterirse Yine de çalıştır de, çıkan kutuya bağlantını yapıştır.",
+        ),
       ),
       el("p.soluk", "Bağlantı sana özeldir, kimseyle paylaşma. Google hesabı gerekir."),
     ),
