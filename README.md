@@ -90,3 +90,6 @@ Gerçek modelle, sunucu çalışırken:
 ```bash
 node --env-file=kopru/.env test/canli-platform.mjs http://localhost:8080 2 8
 ```
+
+## Lisans
+[MIT](LICENSE). Simgeler [Lucide](https://lucide.dev/license) (ISC), uygulama logoları [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0) projesindendir; logolar ve markalar sahiplerine aittir.
