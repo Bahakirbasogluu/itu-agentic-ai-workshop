@@ -7,15 +7,25 @@ export const ASISTAN = { id: "asistan", ad: "Arayüz asistanı", baglilar: [] };
 /* MCP araç listesini modelin ve motorun kullandığı biçime çevirir. Silen araçlar her zaman onay ister. */
 export function asistanAraclari(liste, { onceSor = () => false, iptal, degisti } = {}) {
   return {
-    tools: liste.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.inputSchema } })),
-    isler: new Map(liste.map((t) => [t.name, {
-      baslik: t.title, onay: () => t.annotations.destructiveHint || (onceSor() && !t.annotations.readOnlyHint),
-      async calistir(arg) {
-        const r = await mcp("tools/call", { name: t.name, arguments: arg }, iptal), s = JSON.parse(r.content[0].text);
-        if (!t.annotations.readOnlyHint && !r.isError) await degisti?.(s);
-        return s;
-      },
-    }])),
+    tools: liste.map((t) => ({
+      type: "function",
+      function: { name: t.name, description: t.description, parameters: t.inputSchema },
+    })),
+    isler: new Map(
+      liste.map((t) => [
+        t.name,
+        {
+          baslik: t.title,
+          onay: () => t.annotations.destructiveHint || (onceSor() && !t.annotations.readOnlyHint),
+          async calistir(arg) {
+            const r = await mcp("tools/call", { name: t.name, arguments: arg }, iptal),
+              s = JSON.parse(r.content[0].text);
+            if (!t.annotations.readOnlyHint && !r.isError) await degisti?.(s);
+            return s;
+          },
+        },
+      ]),
+    ),
   };
 }
 
