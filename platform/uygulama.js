@@ -197,7 +197,7 @@ async function basla(ben) {
   cekKapat(asistanYeri, () => asistanAc(false));
   kok.classList.toggle("menu-dar", tercih.al("menu-dar") === "1"); kok.classList.toggle("asistan-acik", matchMedia("(min-width:1200px)").matches && tercih.al("asistan") === "1"); gorunen = "asistan"; donus = null; bilinenKayit = null;
   if (!location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname + "#/sayfa/ana");
-  sonHash = null; asistanKur(); benYaz(ben); yokla();
+  sonHash = null; asistanKur(); benYaz(ben); yokla(); scrollTo(0, 0); // telefonda giriş formu kaydırılmış olabilir
 }
 dinle("ben", (hedef) => ciz(hedef));
 dinle("kayit", () => { menuCiz(); if (location.hash === "#/gecmis") ciz(); });

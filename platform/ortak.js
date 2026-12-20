@@ -186,14 +186,19 @@ export function cekKapat(yuzey, kapat) {
   const bitir = (e) => { if (!aktif) return; aktif = uygun = false; const hiz = dy / Math.max(1, e.timeStamp - t0); dy > yuzey.offsetHeight * 0.28 || (hiz > 0.5 && dy > 40) ? sal("translateY(100%)", kapat) : sal("translateY(0)"); };
   yuzey.addEventListener("touchend", bitir); yuzey.addEventListener("touchcancel", bitir);
 }
-/* Klavye açılınca ekran klavyenin üstünde kalan alana sığar; yazı kutusu klavyenin arkasında kalmaz. */
+/* Klavye açılınca ekran klavyenin üstünde kalan alana sığar; yazı kutusu klavyenin arkasında kalmaz.
+   Giriş ekranı sıradan, uzun bir sayfadır: orada kaydırmaya karışılmaz, telefon dokunulan alanı kendisi klavyenin üstüne getirir. */
 export function klavyeyiIzle(kok) {
   const v = window.visualViewport; if (!v) return; let en = 0;
+  const alanda = () => /TEXTAREA|INPUT/.test(document.activeElement?.tagName || "");
+  const goster = () => { const o = document.activeElement, l = o.closest(".yaz-kutu") && o.closest(".sohbet")?.querySelector(".kaydir"); if (l) l.scrollTop = l.scrollHeight; else if (!o.closest(".yaz-kutu")) o.scrollIntoView({ block: "center" }); };
   const bak = () => {
-    en = Math.max(en, v.height); const acik = telefon() && en - v.height > 140 && /TEXTAREA|INPUT/.test(document.activeElement?.tagName || "");
+    en = Math.max(en, v.height); const acik = telefon() && kok.classList.contains("kabuk") && en - v.height > 140 && alanda();
     kok.classList.toggle("klavye", acik); kok.style.setProperty("--yuk", acik ? v.height + "px" : ""); if (!acik) return;
-    scrollTo(0, 0); const o = document.activeElement, l = o.closest(".yaz-kutu") && o.closest(".sohbet")?.querySelector(".kaydir"); if (l) l.scrollTop = l.scrollHeight; else if (!o.closest(".yaz-kutu")) o.scrollIntoView({ block: "center" });
+    scrollTo(0, 0); goster();
   };
   v.addEventListener("resize", bak); v.addEventListener("scroll", () => { if (kok.classList.contains("klavye")) scrollTo(0, 0); });
+  // klavye açıkken başka alana geçince boy değişmez, resize gelmez
+  kok.addEventListener("focusin", () => requestAnimationFrame(() => { if (kok.classList.contains("klavye") && alanda()) goster(); }));
   addEventListener("orientationchange", () => { en = 0; });
 }
