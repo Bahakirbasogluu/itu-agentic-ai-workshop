@@ -2539,6 +2539,223 @@ a.ikincil {
   padding: 2px 5px;
   border-radius: 5px;
 }
+/* Döngüyü kur: solda dört adımda büyüyen kod, sağda aynı adımı deneme alanı */
+.dongu {
+  --kod-boy: 13px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border-top: 1px solid var(--cizgi);
+}
+.dongu-adimlar {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--cizgi);
+  overflow-x: auto;
+}
+.dongu-adimlar button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 6px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--soluk);
+  white-space: nowrap;
+}
+.dongu-adimlar .adim-no {
+  background: var(--dolgu);
+  color: var(--soluk);
+}
+.dongu-adimlar .gecti .adim-no {
+  background: var(--vurgu-acik);
+  color: var(--vurgu-metin);
+}
+.dongu-adimlar [aria-current] {
+  background: var(--dolgu);
+  color: var(--yazi);
+  font-weight: 600;
+}
+.dongu-adimlar [aria-current] .adim-no {
+  background: var(--vurgu);
+  color: var(--vurgu-yazi);
+}
+.dongu-ic {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr);
+}
+.dongu .kod-panel {
+  --kod-boy: inherit;
+}
+.dongu-bolum {
+  transition: opacity 0.3s;
+}
+.dongu-bolum.eski {
+  opacity: 0.5;
+}
+.dongu-bolum.eski:hover {
+  opacity: 1;
+}
+.dongu-dene {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px;
+  border-left: 1px solid var(--cizgi);
+  background: var(--yan);
+}
+.dongu-dene > * {
+  flex: none;
+}
+.dongu-anlat {
+  font-size: 1.02rem;
+}
+.dongu-kutu {
+  display: grid;
+  gap: 10px;
+}
+.dongu-kutu .oneriler {
+  justify-content: flex-start;
+  margin: 0;
+}
+.dongu-form {
+  display: flex;
+  gap: 8px;
+}
+.dongu-form input {
+  flex: 1;
+  min-width: 0;
+}
+.dongu-iz {
+  display: grid;
+  gap: 10px;
+}
+.dongu-iz > li {
+  justify-self: start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.dongu-iz > .sor {
+  justify-self: stretch;
+  white-space: normal;
+}
+.dongu-iz > .kisi {
+  justify-self: end;
+  padding: 8px 14px;
+  border-radius: var(--kose);
+  background: var(--dolgu);
+}
+.dongu-iz > .istek,
+.dongu-iz > .arac-sonucu {
+  display: grid;
+  gap: 4px;
+  justify-self: stretch;
+  padding: 10px 14px;
+  border: 1px solid var(--cizgi);
+  border-radius: var(--kose);
+  background: var(--yuzey);
+}
+/* Kodda yalnızca evet ya da hayır var; ret nedeni burada sorulmaz. */
+.dongu-iz .sor input {
+  display: none;
+}
+.dongu-iz b {
+  font-size: 0.84rem;
+}
+.dongu-iz code {
+  font:
+    0.9em ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+.dongu-iz > .dongu-not {
+  justify-self: stretch;
+  padding: 10px 14px;
+  border-radius: var(--kose);
+  background: var(--vurgu-acik);
+  color: var(--yazi);
+}
+.dongu-iz > .uyari {
+  display: flex;
+  gap: 8px;
+}
+.dongu-sonra {
+  display: flex;
+}
+.dongu-sonra:empty {
+  display: none;
+}
+.dongu-hafiza {
+  display: grid;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--cizgi);
+}
+.dongu-hafiza h3 {
+  font-size: 0.86rem;
+}
+.dongu-giden {
+  display: grid;
+  gap: 4px;
+  font-size: 0.86rem;
+}
+.dongu-giden li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.dongu-giden .bos-satir {
+  grid-template-columns: 1fr;
+  color: var(--soluk);
+}
+.dongu-giden b {
+  color: var(--soluk);
+  font-weight: 500;
+}
+.dongu.bekliyor .dongu-giden {
+  animation: dongu-nabiz 1.1s ease-in-out infinite alternate;
+}
+@keyframes dongu-nabiz {
+  to {
+    opacity: 0.45;
+  }
+}
+.kod-yolu {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding: 6px 12px;
+  border-top: 1px solid var(--cizgi);
+  font-size: 0.86rem;
+}
+.kod-yolu button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-align: left;
+}
+.kod-yolu .sonraki {
+  flex-direction: row-reverse;
+  justify-self: end;
+  text-align: right;
+}
+.kod-yolu .soluk {
+  font-size: 0.8rem;
+}
 .sayfa.mcp {
   max-width: 980px;
 }
@@ -3181,6 +3398,21 @@ button:not(.arti, .dugum, .secenek):active:not(:disabled) {
   }
 }
 @media (max-width: 900px) {
+  .dongu {
+    height: auto;
+  }
+  .dongu-ic {
+    display: flex;
+    flex-direction: column;
+  }
+  .dongu-dene {
+    border-left: 0;
+    border-top: 1px solid var(--cizgi);
+  }
+  .dongu .kod-govde {
+    max-height: 46dvh;
+    padding-bottom: 12px;
+  }
   input:not([type="checkbox"]),
   textarea,
   select {

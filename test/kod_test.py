@@ -77,6 +77,14 @@ for ad in ("akis_python.py", "akis_langgraph.py"):
 kos(dosya("akis_python.py", KOLLU), "", "yayinla"); assert any(x["ad"] == "Deneme akışı" for x in o.get(KOK + "/api/ben").json()["akislar"])
 
 
+for girdi, beklenen in (("e\n", "Bursa deposunda"), ("h\n", "onay vermedi")):
+    c = kos(str(KOD / "dongu.py"), girdi)
+    bir, iki = [x for x in c.splitlines() if x.startswith("Adım ne?")]
+    assert "bilmiyorum" in bir and "Deniz" in iki and "Cevap: None" in c and "'kargo_bak'" in c, c
+    assert beklenen in c.splitlines()[-1], c
+print("dongu.py tamam")
+
+
 async def mcp_dene():
     from mcp import Client, StdioServerParameters
     p = StdioServerParameters(command=sys.executable, args=[dosya("agent_mcp.py", SIPARIS)], env={**os.environ, "STUDYO_ADRESI": ADRES})

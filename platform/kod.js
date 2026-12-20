@@ -13,6 +13,7 @@ import {
   ikonDugme,
   iste,
   pencere,
+  telefon,
   tercih,
   yay,
 } from "./ortak.js";
@@ -78,8 +79,48 @@ const dosyaAl = (ad) => {
     );
   return dosyalar.get(ad);
 };
-const satirCiz = (parcalar) =>
+export const satirCiz = (parcalar) =>
   el("div", parcalar.length ? parcalar.map(([t, m]) => (t ? el("i.k-" + t, m) : m)) : "\u200b");
+
+/* Kodu baştan sona izlemek için dört durak. Her kod ekranının altında önceki ve sonraki durağa geçilir. */
+const YOL = [
+  ["dongu", "Döngüyü kur"],
+  ["agent/lojistik", "Araç yaz: Sipariş asistanı"],
+  ["agent/kredi", "Ekip: Kredi ekip lideri"],
+  ["akis/f_mail", "Akış: Gelen mail"],
+];
+export const duragaGit = (yer) => {
+  // Geniş ekranda sohbet ve kod yan yana açılır; telefonda ve ayrı kod penceresinde yalnızca kod.
+  const yanYana = yer !== "dongu" && !telefon() && !kodPenceresi;
+  durum.kodAc = yanYana;
+  location.hash = yanYana ? "#/" + yer : "#/kod/" + yer;
+};
+export function yolSeridi(yer) {
+  const varMi = ([y]) => {
+      const [t, id] = y.split("/");
+      return t === "dongu" || (t === "agent" ? agentBul : akisBul)(id);
+    },
+    yol = YOL.filter(varMi),
+    i = yol.findIndex(([y]) => y === yer);
+  if (i < 0) return null;
+  const gecis = (d, sinif, simge) =>
+    d &&
+    el("button.baglanti." + sinif, { type: "button", onclick: () => duragaGit(d[0]) }, ikon(simge), el("span", d[1]));
+  return el(
+    "nav.kod-yolu",
+    { "aria-label": "Kod yolu" },
+    gecis(yol[i - 1], "onceki", "sol") || el("span"),
+    el("span.soluk", `Kod yolu ${i + 1} / ${yol.length}`),
+    gecis(yol[i + 1], "sonraki", "sag") || el("span"),
+  );
+}
+export const yaziBoyu = (kok, n) => {
+  const b = Math.min(26, Math.max(11, (Number(tercih.al("kod-boy")) || 13) + n));
+  tercih.yaz("kod-boy", b);
+  kok.style.setProperty("--kod-boy", b + "px");
+};
+/* Kod menüsü en son açılan yere döner. */
+export const kodAdiAl = (yer) => tercih.yaz("kod-son", yer);
 
 const paneller = new Map();
 export const kodlariSil = () => {
@@ -297,11 +338,7 @@ export function kodPaneli(tur, id) {
   }
   const tamDosya = () => `${dosya.bas}${BAS}\n${yazi.value.trimEnd()}\n${SON}\n\n\n${dosya.son}`,
     dosyaAdi = () => SEKME[tur].find(([a]) => a === secili)[1];
-  const boyut = (n) => {
-    const b = Math.min(26, Math.max(11, (Number(tercih.al("kod-boy")) || 13) + n));
-    tercih.yaz("kod-boy", b);
-    kok.style.setProperty("--kod-boy", b + "px");
-  };
+  const boyut = (n) => yaziBoyu(kok, n);
   async function kopyala() {
     if (!dosya) return;
     try {
@@ -378,6 +415,7 @@ export function kodPaneli(tur, id) {
     ),
     durumYeri,
     govde,
+    yolSeridi(`${tur}/${id}`),
   );
 
   /* Agent çalışırken kodun hangi satırında olduğunu gösterir. Olaylar üst üste gelirse sırayla gösterilir. */
@@ -474,12 +512,37 @@ export const kodPenceresiAc = (tur, id) => {
   if (!w) bildir("Tarayıcı yeni pencereyi engelledi. Adres çubuğundan izin ver.");
   else w.focus();
 };
+/* Üst çubuktaki seçici: döngü, agent'lar ve akışlar. */
+export function kodSecici(secili) {
+  const grup = (ad, t, l) =>
+    l.length > 0 &&
+    el(
+      "optgroup",
+      { label: ad },
+      l.map((x) => el("option", { value: `${t}/${x.id}`, selected: `${t}/${x.id}` === secili }, x.ad)),
+    );
+  return el(
+    "select.kod-sec",
+    {
+      "aria-label": "Hangi kod",
+      onchange: (e) => {
+        location.hash = "#/kod/" + e.target.value;
+      },
+    },
+    el("option", { value: "dongu", selected: secili === "dongu" }, "Döngüyü kur"),
+    grup("Agent'lar", "agent", durum.ben.agentlar),
+    grup("Akışlar", "akis", durum.ben.akislar),
+  );
+}
+/* "#/kod" adresi son açılan yere, ilk kez açılıyorsa döngüye gider. */
+export function kodYeri(tur, id) {
+  if (tur === "dongu" || SEKME[tur]) return [tur, id];
+  const [t, i] = (tercih.al("kod-son") || "dongu").split("/"),
+    y = t !== "dongu" && (t === "agent" ? agentBul : akisBul)(i) ? [t, i] : ["dongu"];
+  history.replaceState(null, "", "#/kod/" + y.join("/"));
+  return y;
+}
 export function kodSayfasi(tur, id) {
-  if (!SEKME[tur]) {
-    const s = tercih.al("kod-son")?.split("/");
-    [tur, id] = s && (s[0] === "agent" ? agentBul : akisBul)(s[1]) ? s : ["agent", durum.ben.agentlar[0]?.id];
-    if (id) history.replaceState(null, "", `#/kod/${tur}/${id}`);
-  }
   const o = tur === "agent" ? agentBul(id) : akisBul(id);
   if (!o)
     return el(
@@ -488,30 +551,16 @@ export function kodSayfasi(tur, id) {
       el("p", "Gösterilecek agent ya da akış yok."),
       el("a", { href: "#/agentlar" }, "Agent listesine git"),
     );
-  tercih.yaz("kod-son", `${tur}/${id}`);
+  kodAdiAl(`${tur}/${id}`);
   const p = kodPaneli(tur, id),
     kok = el(".kod-sayfa", p.kok),
-    grup = (ad, t, l) =>
-      l.length > 0 &&
-      el(
-        "optgroup",
-        { label: ad },
-        l.map((x) => el("option", { value: `${t}/${x.id}`, selected: t === tur && x.id === id }, x.ad)),
-      );
-  const secim = el("select.kod-sec", {
-      "aria-label": "Hangi agent ya da akış",
-      onchange: (e) => {
-        location.hash = "#/kod/" + e.target.value;
-      },
-    }),
+    secim = el("span"),
     adlar = () => JSON.stringify([durum.ben.agentlar, durum.ben.akislar].map((l) => l.map((x) => x.ad)));
   let imza;
   const doldur = () => {
     if (imza === adlar()) return;
     imza = adlar();
-    secim.replaceChildren(
-      ...[grup("Agent'lar", "agent", durum.ben.agentlar), grup("Akışlar", "akis", durum.ben.akislar)].filter(Boolean),
-    );
+    secim.replaceChildren(kodSecici(`${tur}/${id}`));
   };
   doldur();
   kok.sol = [ikon("kod"), secim];

@@ -43,7 +43,8 @@ export const DOSYALAR = new Set([
   "basit/style.css",
   "platform/kod.js",
   "platform/kod-uret.js",
-  ...["agent_python", "agent_langchain", "agent_mcp", "agent_a2a", "akis_python", "akis_langgraph"].map(
+  "platform/dongu.js",
+  ...["dongu", "agent_python", "agent_langchain", "agent_mcp", "agent_a2a", "akis_python", "akis_langgraph"].map(
     (x) => `kod/${x}.py`,
   ),
 ]);

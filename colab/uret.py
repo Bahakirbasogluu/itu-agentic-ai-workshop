@@ -1,59 +1,61 @@
 """agent_atolyesi.ipynb dosyasını üretir: python3 colab/uret.py"""
-import json
+import json, re
 from pathlib import Path
 
 H = []
 def md(s): H.append(("markdown", s))
 def kod(s): H.append(("code", s))
 
+DONGU = (Path(__file__).parents[1] / "kod/dongu.py").read_text(encoding="utf-8")
+ADIMLAR = [a.strip() for a in re.split(r"^# ==== ADIM \d: .+ ====\n", DONGU, flags=re.M)[1:]]
+
 md('''# İTÜ Agentic AI Workshop: Agent Atölyesi
 
 İTÜ Yapay Zeka Kulübü, 24 Aralık 2026. Baha Kırbaşoğlu
 
-Bu sayfada bir agent'ı sıfırdan yazıyoruz. Beş parçası var: **model, araçlar, döngü, insan onayı ve hafıza**. Sonunda aynı kodu Agent Stüdyosu'na bağlıyoruz.
+Bu sayfa Agent Stüdyosu'ndaki **Kod > Döngüyü kur** ekranının devamıdır. Önce aynı dört adımı burada çalıştırırsın, sonra kendi araçlarını ekler ve agent'ını stüdyoya gönderirsin.
 
-1. Önce **Dosya > Drive'a kopya kaydet** de. Değişikliklerin senin kopyanda kalır.
+1. **Dosya > Drive'a kopya kaydet** de. Değişikliklerin senin kopyanda kalır.
 2. Hücreleri sırayla çalıştır: hücreye tıkla, **Shift + Enter**.
 3. Bir yeri bozarsan **Çalışma zamanı > Oturumu yeniden başlat** de ve baştan çalıştır.
 
 Bütün veriler uydurmadır. Kişisel ya da gizli bilgi yazma.''')
 
-md('''## 1. Modeli bağla
+md('''## 1. Bağlan
 
-`SAGLAYICI` satırını seç:
+Stüdyoda **Kod > Döngüyü kur > Colab'da aç > Bağlantımı kopyala** de. Hücreyi çalıştır, sorunca yapıştır. Model bu bağlantıyla çalışır, ayrıca anahtar gerekmez.
 
-- `"demo"`: anahtar gerekmez, cevaplar kayıtlıdır. Buradan başla.
-- `"workshop"`: sahnede gösterilen adresi ve oda kodunu ister.
-- `"gemini"`: kendi ücretsiz anahtarını ister ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)).''')
-kod('''SAGLAYICI = "demo"  # "demo", "workshop" ya da "gemini"
-WORKSHOP_ADRESI = "https://itu-agentic-workshop.greenstone-88e642e0.westeurope.azurecontainerapps.io"  # değişirse sahnedeki adresi yaz
+- Bağlantın yoksa sahnedeki **oda kodunu** yazabilirsin.
+- Boş bırakırsan **kayıtlı cevaplarla** devam edersin.
+- Workshop'tan sonra ilk satırı `"gemini"` yap ve kendi ücretsiz anahtarını gir ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)).''')
+kod('''SAGLAYICI = "workshop"  # workshop'tan sonra: "gemini"
+WORKSHOP_ADRESI = "https://itu-agentic-workshop.greenstone-88e642e0.westeurope.azurecontainerapps.io"
 
 import getpass, inspect, json, time
 import requests
 
-if SAGLAYICI == "gemini":
-    ADRES, MODEL = "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash-lite"
-    ANAHTAR = getpass.getpass("Gemini anahtarın: ").strip()
-elif SAGLAYICI == "workshop":
-    assert WORKSHOP_ADRESI.startswith("http"), "Önce WORKSHOP_ADRESI satırına sahnedeki adresi yaz."
-    ADRES, MODEL = WORKSHOP_ADRESI.rstrip("/") + "/v1", "workshop"
-    ANAHTAR = getpass.getpass("Oda kodu: ").strip()
+STUDYO, MODEL = "", None
+BAGLANTI = getpass.getpass("Gemini anahtarın: " if SAGLAYICI == "gemini" else "Bağlantın ya da oda kodu (boş: kayıtlı cevaplar): ").strip()
+if not BAGLANTI:
+    SAGLAYICI = "demo"
+elif SAGLAYICI == "gemini":
+    ADRES, ANAHTAR, MODEL = "https://generativelanguage.googleapis.com/v1beta/openai", BAGLANTI, "gemini-3.5-flash-lite"
+elif "/mcp/" in BAGLANTI:
+    STUDYO, (KOK, ANAHTAR) = BAGLANTI, BAGLANTI.split("/mcp/")
+    ADRES = KOK + "/v1"
 else:
-    ADRES = MODEL = ANAHTAR = None
-print("Hazır:", SAGLAYICI)''')
+    ADRES, ANAHTAR = WORKSHOP_ADRESI.rstrip("/") + "/v1", BAGLANTI
 
-md('''## 2. Modele soru sor
 
-Model bir metin alır, bir metin döndürür. Aşağıdaki `modele_sor` bunu yapan tek fonksiyon. `araclar` kısmını birazdan kullanacağız.''')
-kod('''def modele_sor(mesajlar, araclar=None):
-    """Konuşmayı modele gönderir, modelin cevabını döndürür."""
+def gonder(govde):
+    \"\"\"İsteği modele iletir, modelin yazdığı mesajı döndürür.\"\"\"
     if SAGLAYICI == "demo":
-        return demo_model(mesajlar, araclar or [])
-    istek = {"model": MODEL, "messages": mesajlar}
-    if araclar:
-        istek["tools"] = araclar
+        mesaj = demo_model(govde["messages"], govde.get("tools", []))
+        return {ad: deger for ad, deger in mesaj.items() if deger}
+    if MODEL:
+        govde = {"model": MODEL, **govde}
     for deneme in range(4):
-        c = requests.post(ADRES + "/chat/completions", json=istek, timeout=100,
+        c = requests.post(ADRES + "/chat/completions", json=govde, timeout=100,
                           headers={"Authorization": "Bearer " + ANAHTAR})
         if c.status_code == 429 and deneme < 3:
             sure = min(60, int(float(c.headers.get("retry-after", 20))) + 1)
@@ -62,21 +64,24 @@ kod('''def modele_sor(mesajlar, araclar=None):
             continue
         break
     if not c.ok:
-        ipucu = {400: "Anahtarı ya da mesajları kontrol et.", 401: "Anahtar ya da oda kodu yanlış.", 403: "Erişim kapalı.",
+        ipucu = {400: "Anahtarı ya da mesajları kontrol et.", 401: "Bağlantı ya da oda kodu yanlış.", 403: "Erişim kapalı.",
                  422: "Güvenlik filtresi durdurdu, metni değiştir.",
                  429: "Kullanım sınırı doldu."}.get(c.status_code, "Biraz sonra tekrar dene.")
-        raise RuntimeError(f"Model cevap vermedi ({c.status_code}). {ipucu} Olmazsa SAGLAYICI = 'demo' yap.")
-    return c.json()["choices"][0]["message"]
+        raise RuntimeError(f"Model cevap vermedi ({c.status_code}). {ipucu} Olmazsa bu hücreyi yeniden çalıştırıp boş bırak.")
+    mesaj = {ad: deger for ad, deger in c.json()["choices"][0]["message"].items() if deger}
+    if "content" not in mesaj and "tool_calls" not in mesaj:
+        raise RuntimeError("Model boş cevap döndürdü, yeniden çalıştır.")
+    return mesaj
 
 
 def demo_model(mesajlar, araclar):
-    """Anahtarsız denemeler için kayıtlı model. Yalnızca bu sayfadaki hazır görevleri bilir."""
+    \"\"\"Anahtarsız denemeler için kayıtlı model. Yalnızca bu sayfadaki hazır görevleri bilir.\"\"\"
     adlar = [a["function"]["name"] for a in araclar]
     sonuclar = {}
     for m in mesajlar:
         for c in m.get("tool_calls") or []:
             yanit = next((x for x in mesajlar if x.get("tool_call_id") == c["id"]), None)
-            if yanit:
+            if yanit and yanit["content"].startswith("{"):
                 sonuclar[c["function"]["name"]] = json.loads(yanit["content"])
     gorev = next((m["content"] for m in mesajlar if m["role"] == "user"), "")
 
@@ -87,12 +92,19 @@ def demo_model(mesajlar, araclar):
     def yaz(metin):
         return {"role": "assistant", "content": metin}
 
+    son = mesajlar[-1]
+    if "kargo_bak" in adlar or son["role"] == "tool" and str(son["content"]).startswith(("SIP-", "Kullanıcı")):
+        return yaz(son["content"]) if son["role"] == "tool" else cagir("kargo_bak", siparis_no="SIP-1187")
+    if son.get("content") == "Adım ne?":
+        return yaz("Adın Deniz." if len(mesajlar) > 1 else "Adını bilmiyorum, henüz söylemedin.")
+    if son.get("content") == "Adım Deniz.":
+        return yaz("Merhaba Deniz.")
     if "kontrol et" in gorev.lower():
         return yaz("SORUN: Cevapta yükleme tarihi yok." if "tarih" not in gorev.lower().split("cevap:")[-1] else "UYGUN")
     if mesajlar[-1].get("content") == "Az önce kaç palet için fiyat verdin?":
         return yaz("8 palet için fiyat vermiştim." if len(mesajlar) > 2 else "Önceki konuşmayı göremiyorum.")
     if "8 palet" not in gorev:
-        return yaz("Demo modu bu görevi bilmiyor. Kendi görevin için SAGLAYICI satırını değiştir.")
+        return yaz("Kayıtlı cevaplarda bu görev yok. Kendi görevin için ilk hücrede bağlantını yaz.")
     if "mesafe_bul" not in adlar:
         return yaz("İstanbul - Ankara arası 8 palet için kesin bir fiyat veremem, çünkü şirketinin tarifesini bilmiyorum.")
     if "mesafe_bul" not in sonuclar:
@@ -110,19 +122,37 @@ def demo_model(mesajlar, araclar):
     return yaz(f"Siparişin açıldı: {no}. Tutar {tutar} TL." if no else f"8 palet için tutar {tutar} TL.")
 
 
-GOREV = "İstanbul'dan Ankara'ya 8 palet göndereceğim. Fiyatı söyle ve siparişi aç."
-print(modele_sor([{"role": "user", "content": GOREV}])["content"])''')
-md('''Model şirketin fiyat tarifesini bilmiyor ve sipariş açamıyor. Bunun için **araç** eklememiz gerekiyor.''')
+print("Hazır:", SAGLAYICI)''')
 
-md('''## 3. Araçları yaz
+md('''## 2. Döngüyü kur
 
-Araç, bir Python fonksiyonudur. `@arac` satırı onu modelin görebileceği listeye ekler. Model fonksiyonun içini görmez; **adını, açıklamasını ve parametrelerini** görür. Bu yüzden açıklama açık ve doğru olmalı.''')
-kod('''ARACLAR = {}
+Sıradaki dört hücre stüdyodaki dört adımla aynıdır.
+
+### Adım 1: Model
+Model bir mesaj listesi alır, bir mesaj yazar. İkinci soruda adını bilmiyor, çünkü her istek sıfırdan başlar.''')
+kod(ADIMLAR[0])
+md('''### Adım 2: Hafıza
+Hafıza bir listedir. Her soruda listenin tamamı yeniden gönderilir.''')
+kod(ADIMLAR[1])
+md('''### Adım 3: Araç
+Modele `kargo_bak` fonksiyonunun tanımını veriyoruz. Model aracı **istiyor**, ama isteği çalıştıracak kod henüz yok.''')
+kod(ADIMLAR[2])
+md('''### Adım 4: Döngü ve onay
+Araç istendikçe çalıştırıp sonucu geri veriyoruz. Model araç istemeyince iş bitiyor. Hücreyi bir kez **e**, bir kez **h** ile çalıştır.''')
+kod(ADIMLAR[3])
+md('''Agent'ın tamamı bu. LangChain gibi kütüphaneler ve Agent Stüdyosu aynı döngüyü çalıştırır.
+
+**Dene:** `kargo_bak` fonksiyonunun döndürdüğü cümleyi değiştir, 3. ve 4. adımı yeniden çalıştır.''')
+
+md('''## 3. Daha fazla araç
+
+Her araç için uzun bir tanım yazmak zor. `@arac` satırı tanımı fonksiyonun adından, parametrelerinden ve açıklamasından çıkarır. Model yalnızca bunları gördüğü için açıklama açık ve doğru olmalı.''')
+kod('''KUTU = {}
 TIPLER = {int: "integer", float: "number", str: "string", bool: "boolean"}
 
 
 def arac(onay=False):
-    """Bir fonksiyonu agent'ın aracı yapar. onay=True ise çalışmadan önce insana sorulur."""
+    \"\"\"Bir fonksiyonu agent'ın aracı yapar. onay=True ise çalışmadan önce insana sorulur.\"\"\"
     def ekle(f):
         p = inspect.signature(f).parameters
         tanim = {"type": "function", "function": {
@@ -130,7 +160,7 @@ def arac(onay=False):
             "parameters": {"type": "object",
                            "properties": {ad: {"type": TIPLER.get(x.annotation, "string")} for ad, x in p.items()},
                            "required": [ad for ad, x in p.items() if x.default is inspect.Parameter.empty]}}}
-        ARACLAR[f.__name__] = {"calistir": f, "tanim": tanim, "onay": onay}
+        KUTU[f.__name__] = {"calistir": f, "tanim": tanim, "onay": onay}
         return f
     return ekle
 
@@ -140,7 +170,7 @@ MESAFELER = {("ankara", "istanbul"): 450, ("istanbul", "izmir"): 480, ("ankara",
 
 @arac()
 def mesafe_bul(nereden: str, nereye: str):
-    """İki şehir arasındaki karayolu mesafesini km olarak verir. Şehirler: İstanbul, Ankara, İzmir."""
+    \"\"\"İki şehir arasındaki karayolu mesafesini km olarak verir. Şehirler: İstanbul, Ankara, İzmir.\"\"\"
     sade = lambda s: s.replace("İ", "i").replace("I", "i").lower().replace("ı", "i").strip()
     km = MESAFELER.get(tuple(sorted([sade(nereden), sade(nereye)])))
     return {"km": km} if km else {"hata": "Bu hat örnek veride yok."}
@@ -148,115 +178,71 @@ def mesafe_bul(nereden: str, nereye: str):
 
 @arac()
 def fiyat_hesapla(km: float, palet: int):
-    """Taşıma fiyatını şirket tarifesine göre TL olarak hesaplar."""
+    \"\"\"Taşıma fiyatını şirket tarifesine göre TL olarak hesaplar.\"\"\"
     return {"tutar_tl": round(1500 + km * 2.2 * palet)}
 
 
 @arac(onay=True)
 def siparis_ac(nereden: str, nereye: str, palet: int, tutar_tl: float):
-    """Taşıma siparişini sisteme kaydeder. Geri alınamaz."""
+    \"\"\"Taşıma siparişini sisteme kaydeder. Geri alınamaz.\"\"\"
     return {"siparis_no": "SIP-1187", "durum": "açıldı"}
 
 
 print(mesafe_bul("İstanbul", "Ankara"), fiyat_hesapla(450, 8))
-print(json.dumps(ARACLAR["fiyat_hesapla"]["tanim"], ensure_ascii=False, indent=2))''')
+print(json.dumps(KUTU["fiyat_hesapla"]["tanim"], ensure_ascii=False, indent=2))''')
 
-md('''## 4. Döngüyü kur
+md('''## 4. Hepsi birlikte
 
-Agent döngüsü üç adımdan oluşur:
-
-1. Modele konuşmayı ve araç listesini gönder.
-2. Model araç istiyorsa çalıştır, sonucu konuşmaya ekle, başa dön.
-3. Araç istemiyorsa iş bitmiştir.
-
-`en_fazla`, döngünün kaç adımda duracağını belirler.''')
-kod('''TALIMAT = """Bir lojistik şirketinin sipariş asistanısın. Türkçe ve kısa yaz.
+Bu sınıf 2. ve 4. adımı birleştirir: konuşma `self.hafiza` içinde kalır, döngü her soruda çalışır. Başa bir de **talimat** eklenir.''')
+kod('''TALIMAT = \"\"\"Bir lojistik şirketinin sipariş asistanısın. Türkçe ve kısa yaz.
 Fiyatı kendin uydurma, araçla hesapla.
-Bir araç hata verirse ya da insan onay vermezse bunu açıkça söyle."""
+Bir araç hata verirse ya da insan onay vermezse bunu açıkça söyle.\"\"\"
+GOREV = "İstanbul'dan Ankara'ya 8 palet göndereceğim. Fiyatı söyle ve siparişi aç."
 
 
-def onay_iste(ad, bilgiler):
-    print(f"\\n  ONAY: Agent {ad} aracını çalıştırmak istiyor: {bilgiler}")
-    return input("  Onaylıyor musun? (e/h): ").strip().lower().startswith("e")
-
-
-def agent(gorev, talimat=TALIMAT, araclar=None, en_fazla=8):
-    araclar = ARACLAR if araclar is None else araclar
-    konusma = [{"role": "system", "content": talimat}, {"role": "user", "content": gorev}]
-    for adim in range(1, en_fazla + 1):
-        cevap = modele_sor(konusma, [a["tanim"] for a in araclar.values()])
-        konusma.append({k: v for k, v in cevap.items() if k in ("role", "content", "tool_calls") and v is not None})
-        if not cevap.get("tool_calls"):
-            return cevap["content"]
-        for istek in cevap["tool_calls"]:
-            ad = istek["function"]["name"]
-            try:
-                bilgiler = json.loads(istek["function"]["arguments"] or "{}")
-                if ad not in araclar:
-                    sonuc = {"hata": "Böyle bir araç yok."}
-                elif araclar[ad]["onay"] and not onay_iste(ad, bilgiler):
-                    sonuc = {"reddedildi": True}
-                else:
-                    sonuc = araclar[ad]["calistir"](**bilgiler)
-            except Exception as e:
-                bilgiler, sonuc = istek["function"]["arguments"], {"hata": str(e)}
-            print(f"{adim}. {ad}({bilgiler}) -> {sonuc}")
-            konusma.append({"role": "tool", "tool_call_id": istek["id"], "content": json.dumps(sonuc, ensure_ascii=False)})
-    return "Adım sınırına ulaştım, işi bitiremedim."
-
-
-print("\\nAgent:", agent(GOREV))''')
-md('''Hücreyi tekrar çalıştır, onayda **h** yaz ve sonuca bak.''')
-
-md('''## 5. Hafıza ekle
-
-`agent` fonksiyonu her çağrıda sıfırdan başlar: önceki soruyu bilmez. Modelin kendi hafızası yoktur; hatırlamasını istediğin her şeyi her seferinde yeniden gönderirsin.
-
-Aşağıdaki sınıf konuşmayı `self.hafiza` listesinde tutar. Tek fark bu.''')
-kod('''class Agent:
+class Agent:
     def __init__(self, talimat=TALIMAT, araclar=None):
-        self.araclar = ARACLAR if araclar is None else araclar
+        self.araclar = KUTU if araclar is None else araclar
         self.hafiza = [{"role": "system", "content": talimat}]
 
     def sor(self, gorev, en_fazla=8):
         self.hafiza.append({"role": "user", "content": gorev})
         for _ in range(en_fazla):
-            # 1. Modele hafızanın tamamı gider
             cevap = modele_sor(self.hafiza, [a["tanim"] for a in self.araclar.values()])
-            # 2. Modelin cevabı hafızaya eklenir
-            self.hafiza.append({k: v for k, v in cevap.items() if k in ("role", "content", "tool_calls") and v is not None})
+            self.hafiza.append(cevap)
             if not cevap.get("tool_calls"):
                 return cevap["content"]
             for istek in cevap["tool_calls"]:
-                # 3. Araç çalışır, 4. sonucu hafızaya eklenir
                 sonuc = self.calistir(istek["function"])
+                print(f"  {istek['function']['name']}({istek['function']['arguments']}) -> {sonuc}")
                 self.hafiza.append({"role": "tool", "tool_call_id": istek["id"], "content": json.dumps(sonuc, ensure_ascii=False)})
-        return "Adım sınırına ulaştım."
+        return "Adım sınırına ulaştım, işi bitiremedim."
 
     def calistir(self, istek):
         try:
             a, bilgiler = self.araclar[istek["name"]], json.loads(istek["arguments"] or "{}")
-            return {"reddedildi": True} if a["onay"] and not onay_iste(istek["name"], bilgiler) else a["calistir"](**bilgiler)
+            if a["onay"] and not onay_var(istek["name"], bilgiler):
+                return {"reddedildi": True}
+            return a["calistir"](**bilgiler)
         except Exception as e:
             return {"hata": str(e)}
 
 
 asistan = Agent()
-print("\\nAgent:", asistan.sor(GOREV))
-print("\\nAgent:", asistan.sor("Az önce kaç palet için fiyat verdin?"))
-print("\\nHafızadaki mesajlar:")
-for m in asistan.hafiza:
-    print(f"  {m['role']:<10}", (m.get("content") or "araç istedi: " + ", ".join(c["function"]["name"] for c in m["tool_calls"]))[:90])''')
-md('''Hafıza büyüdükçe her istekte daha çok metin gider, maliyet ve süre artar. Gerçek sistemlerde eski mesajlar özetlenir ya da yalnızca son birkaç tur gönderilir.''')
+print("Agent:", asistan.sor(GOREV))
+print("Agent:", asistan.sor("Az önce kaç palet için fiyat verdin?"))''')
+md('''Hata da modele geri gider: model yanlış bilgi gönderirse nedenini görür ve düzeltebilir.
 
-md('''## 6. Görevler
+Hafıza büyüdükçe her istekte daha çok metin gider, maliyet ve süre artar. Gerçek sistemlerde eski mesajlar özetlenir ya da yalnızca son birkaç tur gönderilir.''')
+
+md('''## 5. Görevler
 
 ### Görev A: talimatı değiştir (kod bilmeden olur)
-Aşağıdaki `TALIMATIM` metnini değiştir. Farkı görmek için `workshop` ya da `gemini` gerekir; demo modunda cevap kayıtlıdır.''')
+Aşağıdaki `TALIMATIM` metnini değiştir. Farkı görmek için bağlantı gerekir; kayıtlı cevaplar değişmez.''')
 kod('''TALIMATIM = """Bir lojistik şirketinin sipariş asistanısın. Türkçe yaz.
 Fiyatı araçla hesapla. Siparişi açmadan önce müşteriye tek cümlelik bir özet yaz."""
 
-print("\\nAgent:", agent(GOREV, talimat=TALIMATIM))''')
+print("\\nAgent:", Agent(TALIMATIM).sor(GOREV))''')
 md('''### Görev B: yeni bir araç ekle (biraz Python)
 Soğutmalı araç isteyen müşteriye tutar %35 fazla yazılıyor. `sogutma_farki` aracını tamamla.
 
@@ -278,7 +264,7 @@ return {"tutar_tl": round(tutar_tl * 1.35)}
 kod('''if SAGLAYICI == "demo":
     print("Bu görev için canlı model gerekiyor. Aracını yukarıda tek başına denedin, mantığı aynı.")
 else:
-    print("\\nAgent:", agent("İstanbul'dan Ankara'ya 8 palet süt ürünü, soğutmalı araçla. Fiyatı söyle ve siparişi aç."))''')
+    print("\\nAgent:", Agent().sor("İstanbul'dan Ankara'ya 8 palet süt ürünü, soğutmalı araçla. Fiyatı söyle ve siparişi aç."))''')
 md('''### Görev C: ikinci agent'ı bağla (ileri)
 Bir agent'ın cevabını ikinci bir agent denetleyebilir. Aşağıdaki denetçi, cevaptaki eksiği buluyor. Bu eksikle ilk agent'ı yeniden çalıştıran döngüyü yaz.''')
 kod('''DENETCI = """Müşteriye gidecek cevapları denetlersin.
@@ -287,23 +273,19 @@ Eksik yoksa yalnızca 'UYGUN' yaz."""
 
 
 def denetle(cevap):
-    return agent(f"Şu cevabı kontrol et.\\nCevap: {cevap}", talimat=DENETCI, araclar={})
+    return Agent(DENETCI, {}).sor(f"Şu cevabı kontrol et.\\nCevap: {cevap}")
 
 
 print("Denetçi:", denetle("Siparişiniz açıldı, tutar 9420 TL."))
 
-# TODO: denetçi 'SORUN' diyorsa, bulduğu eksiği göreve ekleyip agent'ı en fazla iki kez yeniden çalıştır.''')
+# TODO: denetçi 'SORUN' diyorsa, bulduğu eksiği göreve ekleyip Agent().sor(...) ile en fazla iki kez yeniden dene.''')
 
-md('''## 7. Agent Stüdyosu'na bağlan
+md('''## 6. Agent Stüdyosu'na bağlan
 
 Stüdyo bir **MCP sunucusu**. MCP, araçları farklı programlara açan ortak bir dil: sunucu araçlarını listeler, istemci seçip çağırır. Aşağıdaki istemci 10 satır.
 
-1. Stüdyoda **MCP** ekranını aç, **Adres oluştur** de ve kopyala.
-2. Hücreyi çalıştır, sorunca yapıştır. Boş bırakırsan bölüm atlanır.''')
-kod('''STUDYO = getpass.getpass("MCP adresin (atlamak için Enter): ").strip()
-
-
-def mcp(metod, **bilgiler):
+İlk hücreye stüdyodaki bağlantını yazdıysan hazır. Oda koduyla girdiysen ya da boş bıraktıysan bu bölüm atlanır.''')
+kod('''def mcp(metod, **bilgiler):
     c = requests.post(STUDYO, json={"jsonrpc": "2.0", "id": 1, "method": metod, "params": bilgiler}, timeout=30)
     if not c.ok:
         raise RuntimeError(f"Stüdyo cevap vermedi ({c.status_code}). Adresi yeniden oluştur.")
@@ -330,13 +312,13 @@ def studyoya_gonder(ad, rol, talimat, araclar):
 
 
 if STUDYO:
-    print(studyoya_gonder("Colab asistanı", "Bir lojistik şirketinin sipariş asistanısın.", TALIMAT, ARACLAR))''')
+    print(studyoya_gonder("Colab asistanı", "Bir lojistik şirketinin sipariş asistanısın.", TALIMAT, KUTU))''')
 md('''**Ters yön:** stüdyoda herhangi bir agent'ı aç, **Kod** düğmesine bas. Orada o agent'ın Python, LangChain, MCP ve A2A karşılığı var. **Dosyanın tamamını kopyala** deyip aşağıya yapıştırabilirsin.
 
 LangChain için önce şunu çalıştır: `!pip install -q langchain langchain-openai`''')
 kod('''# Stüdyodan kopyaladığın kodu buraya yapıştır''')
 
-md('''## 8. Kendi agent'ın
+md('''## 7. Kendi agent'ın
 
 Bir iş seç, araçlarını yaz, çalıştır. Fikirler: ders programı asistanı, kulüp etkinlik planlayıcı, harcama takipçisi.
 
@@ -344,10 +326,10 @@ Araç yazarken üç soru sor:
 - Açıklamayı okuyan biri aracı **ne zaman** kullanacağını anlıyor mu?
 - Yanlış bilgi gelirse araç **düzgün bir hata** döndürüyor mu?
 - Geri alınamayan bir iş yapıyorsa `onay=True` mu?''')
-kod('''BENIM_ARACLARIM = dict(ARACLAR)  # sıfırdan başlamak için: ARACLAR.clear() deyip kendi araçlarını yaz
+kod('''# Sıfırdan başlamak için: KUTU.clear() deyip @arac() ile kendi araçlarını yaz
 BENIM_TALIMATIM = """Buraya agent'ının rolünü ve kurallarını yaz."""
 
-# print(agent("Görevini buraya yaz", talimat=BENIM_TALIMATIM))''')
+# print(Agent(BENIM_TALIMATIM).sor("Görevini buraya yaz"))''')
 md('''## Sonraki konular
 
 - **MCP:** [modelcontextprotocol.io](https://modelcontextprotocol.io)

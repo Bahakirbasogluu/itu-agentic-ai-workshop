@@ -29,7 +29,8 @@ import { ASISTAN_ONERI, asistanBagla, onbellekSil, sayfaCiz } from "./paneller.j
 import { agentaYolla, agentListesi, agentSayfasi, sohbetleriSil } from "./agentlar.js";
 import { akisListesi, akisSayfasi } from "./akislar.js";
 import { gecmis, mcpSayfasi, sinif, vitrin } from "./sinif.js";
-import { kodlariSil, kodPenceresi, kodSayfasi } from "./kod.js";
+import { kodlariSil, kodPenceresi, kodSayfasi, kodYeri } from "./kod.js";
+import { donguSayfasi } from "./dongu.js";
 
 const kok = $("#kok");
 const VARSAYILAN = {
@@ -392,7 +393,10 @@ function gorunumKur() {
   if (ad === "agent") return agentSayfasi(id, devam);
   if (ad === "akislar") return akisListesi(asistanaYaz);
   if (ad === "akis") return akisSayfasi(id);
-  if (ad === "kod") return kodSayfasi(id, location.hash.split("/")[3]);
+  if (ad === "kod") {
+    const yer = kodYeri(id, location.hash.split("/")[3]);
+    return yer[0] === "dongu" ? donguSayfasi() : kodSayfasi(...yer);
+  }
   if (ad === "gecmis") return gecmis(id);
   if (ad === "vitrin") return vitrin();
   if (ad === "mcp") return mcpSayfasi();
@@ -443,6 +447,7 @@ function ciz(hedef) {
   if (ayni && acikGorunum?.tazele?.()) return;
   if (ayni && acikGorunum?.mesgul?.()) return; // çalışan akışın tuvali yarıda silinmez
   acikGorunum = gorunumKur();
+  sonHash = location.hash; // "#/kod" gibi kısa adresler burada tam adrese döner
   icerik.replaceChildren(acikGorunum);
   cubukCiz(!ayni);
   icerik.scrollTop = ayni ? ust : 0;
@@ -451,6 +456,8 @@ function ciz(hedef) {
     acikGorunum.classList.add("gecis");
     if (gorunen !== "asistan" && !(acikGorunum.yan || []).some((x) => x.id === gorunen)) yan.kapat();
   }
+  if (durum.kodAc && (acikGorunum.yan || []).some((x) => x.id === "kod")) yan.ac("kod");
+  durum.kodAc = false;
   yanCiz();
   const ad = location.hash.split("/")[1],
     baslik = ($("h1", cubuk) || $("h1", icerik))?.textContent;

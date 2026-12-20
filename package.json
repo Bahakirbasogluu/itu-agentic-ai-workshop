@@ -8,6 +8,6 @@
   },
   "scripts": {
     "start": "node kopru/server.mjs",
-    "test": "node --test test/studyo.test.mjs test/platform.test.mjs test/kod.test.mjs"
+    "test": "node --test test/studyo.test.mjs test/platform.test.mjs test/kod.test.mjs test/dongu.test.mjs"
   }
 }

@@ -17,6 +17,16 @@ const SENARYO = {
     },
   ],
 };
+/* "Döngüyü kur" ekranının mesajları: yalnızca gelen listeye bakar, hatırlamaz. */
+function dongudenCevap(mesajlar) {
+  const son = mesajlar.at(-1);
+  if (son.role === "tool" && /^SIP-\d+: |^Kullanıcı onay vermedi/.test(son.content)) return son.content;
+  if (son.content === "Adım ne?") {
+    const ad = mesajlar.map((m) => /^Adım (\p{L}+)\.$/u.exec(m.content)?.[1]).find(Boolean);
+    return ad ? `Adın ${ad}.` : "Adını bilmiyorum, henüz söylemedin.";
+  }
+  return /^Adım (\p{L}+)\.$/u.test(son.content) ? "Merhaba, tanıştığıma memnun oldum." : null;
+}
 function denetle(g) {
   if (g.model !== "test-dagitim") return "model yanlış";
   if (!Number.isInteger(g.max_completion_tokens)) return "cevap sınırı yok";
@@ -84,6 +94,8 @@ export function sahteFoundry({ yogunHer = 0 } = {}) {
         usage: { total_tokens: 10 },
       });
     }
+    if (araclar.length === 1 && araclar[0] === "kargo_bak" && son.role === "user")
+      cagri = ["kargo_bak", { siparis_no: "SIP-1187" }];
     if (cagri && !araclar.includes(cagri[0])) cagri = null;
     yaz(200, {
       choices: [
@@ -103,7 +115,7 @@ export function sahteFoundry({ yogunHer = 0 } = {}) {
                   ? son.content.includes("kötü")
                     ? "HAYIR"
                     : "EVET"
-                  : "hazır",
+                  : dongudenCevap(g.messages) || "hazır",
                 refusal: null,
               },
         },

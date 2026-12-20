@@ -29,7 +29,7 @@ Bütün firma, kişi ve tutarlar uydurmadır. Araçlar örnek veriyle çalışı
 - **Workshop'ta:** [stüdyoyu aç](https://itu-agentic-workshop.greenstone-88e642e0.westeurope.azurecontainerapps.io), sahnedeki oda koduyla hesap aç. Model 24 Aralık 2026 21.00'e kadar açık; hesaplar workshop'tan sonra silinir.
 - **Kendi bilgisayarında:** Node 20 ya da üstü ve Azure AI Foundry'de bir model gerekir. Kurulum: [`kopru/README.md`](kopru/README.md).
 - **Hesapsız, internetsiz:** repoyu indir, [`basit/index.html`](basit/index.html) dosyasını tarayıcıda aç. Sektör agent'ları kayıtlı cevaplarla çalışır; istersen kendi [Gemini anahtarını](https://aistudio.google.com/apikey) bağlarsın.
-- **Python ile:** [Colab'de](https://colab.research.google.com/github/Bahakirbasogluu/itu-agentic-ai-workshop/blob/main/colab/agent_atolyesi.ipynb) aynı agent'ı sıfırdan yaz.
+- **Python ile:** stüdyoda **Kod > Döngüyü kur** ekranından bağlantını kopyala, [Colab'da](https://colab.research.google.com/github/Bahakirbasogluu/itu-agentic-ai-workshop/blob/main/colab/agent_atolyesi.ipynb) aynı dört adımı çalıştırıp kendi agent'ını yaz.
 
 ## Üç seviye
 1. **Hazır agent'lar:** birini çalıştır, bir aracını kapatıp karşılaştır, asistana görünümü değiştirt.
@@ -37,10 +37,13 @@ Bütün firma, kişi ve tutarlar uydurmadır. Araçlar örnek veriyle çalışı
 3. **Ekip ve akış:** agent ekibi kur, koşullu ve onaylı bir akış çiz, platforma MCP ile bağlan.
 
 ## Kod tarafı
+**Kod > Döngüyü kur** ekranı bir agent'ın döngüsünü dört adımda kurar: model, hafıza, araç, döngü ve onay. Solda Python kodu, sağda aynı adımın çalışan hali durur. Ekranın altındaki **Kod yolu** oradan sipariş asistanına, agent ekibine ve akışa götürür.
+
 Stüdyoda bir agent'ı ya da akışı açıp **Kod** düğmesine bas. Üstteki tanım platformla eşlenir, alttaki kod dört farklı yolu gösterir. Dosyalar olduğu gibi çalışır:
 
 | Dosya | Ne gösterir | Kurulum |
 |---|---|---|
+| [`kod/dongu.py`](kod/dongu.py) | Döngü, dört adımda. Colab'daki ilk dört kod hücresi de budur | `pip install requests` |
 | [`kod/agent_python.py`](kod/agent_python.py) | Döngü, araç çağırma, insan onayı, hafıza ve ekip; kütüphanesiz | `pip install requests` |
 | [`kod/agent_langchain.py`](kod/agent_langchain.py) | Aynı agent, LangChain ile | `pip install langchain langchain-openai requests` |
 | [`kod/agent_mcp.py`](kod/agent_mcp.py) | Agent'ın araçlarını MCP sunucusu yapar | `pip install "mcp>=2" requests` |
@@ -65,6 +68,9 @@ Düğmeler, arayüz asistanı ve dışarıdaki bir MCP istemcisi aynı komutlar�
 ## MCP ile bağlan
 Stüdyoda **MCP** menüsünden kişisel adresini oluştur, sonra uygulamanı seç: Claude (özel bağlayıcı), Claude Code, VS Code ya da Cursor. Adres anahtarı içerir; başlık eklenebilen istemciler `/mcp` adresine `Authorization: Bearer` başlığıyla da bağlanabilir. Sunucu MCP'nin 2026-07-28 sürümünü ve `initialize` kullanan önceki sürümleri konuşur.
 
+## Kendi agent'ını geliştir
+Workshop'tan sonra sıfırdan başlamak için: [başlangıç şablonu ve sekiz adımlık rehber](https://github.com/Bahakirbasogluu/agent-baslangic). Bu stüdyonun nasıl geliştiği ve neyin baştan farklı yapılması gerektiği de rehberde. Değişiklikler [CHANGELOG.md](CHANGELOG.md), kodlama agent'ının uyduğu kurallar [AGENTS.md](AGENTS.md) dosyasında.
+
 ## Gizlilik
 - Her hesap yalnızca kendi alanını görür. Eğitmen ilerlemeyi ve istek sayısını görür, sohbetleri ve agent'ları göremez.
 - E-posta ve gerçek ad istenmez. Şifreler düz metin saklanmaz.
@@ -74,10 +80,11 @@ Stüdyoda **MCP** menüsünden kişisel adresini oluştur, sonra uygulamanı se�
 ```bash
 npm test
 ```
-Python dosyaları, taklit sunucuya karşı (gereken paketler dosyanın başında yazıyor):
+Aynı testler ve biçim denetimi her push'ta GitHub Actions'ta çalışır. Python dosyaları, taklit sunucuya karşı (paketler: `pip install -r test/requirements.txt`):
 ```bash
 node test/taklit-ortam.mjs 8788
 python test/kod_test.py http://127.0.0.1:8788
+python test/notebook_test.py http://127.0.0.1:8788
 ```
 Gerçek modelle, sunucu çalışırken:
 ```bash
