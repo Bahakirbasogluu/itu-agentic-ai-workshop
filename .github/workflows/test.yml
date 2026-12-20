@@ -1,0 +1,40 @@
+# Her push ve pull request'te: biçim, Node testleri, Python örnekleri. Gizli anahtar gerekmez, model taklittir.
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        node: [20, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - run: npx --yes prettier@3.10.3 --check .
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r test/requirements.txt
+      - name: Python örneklerini ve Colab defterini taklit modelle çalıştır
+        run: |
+          node test/taklit-ortam.mjs 8788 &
+          for i in $(seq 30); do curl -sf http://127.0.0.1:8788/v1/durum && break; sleep 1; done
+          python test/kod_test.py http://127.0.0.1:8788
+          python test/notebook_test.py http://127.0.0.1:8788
