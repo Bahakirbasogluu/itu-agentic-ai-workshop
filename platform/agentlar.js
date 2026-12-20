@@ -2,6 +2,7 @@
 import { agentBul, alan, aracAvatar, avatar, bildir, dugme, durum, el, eminMisin, fazlaMenu, ikon, ikonDugme, iste, benYaz, komut, pencere, yan } from "./ortak.js";
 import { aracKur, sistemMetni } from "./motor.js";
 import { agentSohbeti } from "./sohbet.js";
+import { kodPaneli, kodPenceresiAc } from "./kod.js";
 
 export const paylas = async (tur, id) => { try { benYaz((await iste("api/vitrin", { method: "POST", govde: { tur, id } })).ben); bildir("Vitrinde paylaşıldı.", ["Vitrini aç", () => (location.hash = "#/vitrin")]); } catch (e) { bildir(e.message); } };
 const aracSayisi = (a) => a.araclar.length + a.ozel_araclar.length;
@@ -61,10 +62,11 @@ export function agentSayfasi(id, kayit) {
   const sec = (s, gecis) => { acikSekme = s; basliklar.replaceChildren(...Object.entries(SEKME).map(([k, [y]]) => el("button", { type: "button", role: "tab", "aria-selected": String(k === s), onclick: () => k !== acikSekme && sec(k, true) }, y))); govde.replaceChildren(...[SEKME[s][1]()].flat(Infinity).filter(Boolean)); govde.scrollTop = 0; if (gecis) { govde.classList.remove("gir"); void govde.offsetWidth; govde.classList.add("gir"); } };
   sec(SEKME[acikSekme] ? acikSekme : "talimat");
   const kok = el(".agent-sayfa", o.s.kok);
-  kok.yan = [{ id: "ayarlar", ad: "Ayarlar", govde: el("section.ayar-panel", { "aria-label": "Agent ayarları" }, basliklar, govde) }];
+  kok.yan = [{ id: "ayarlar", ad: "Ayarlar", govde: el("section.ayar-panel", { "aria-label": "Agent ayarları" }, basliklar, govde) }, { id: "kod", ad: "Kod", govde: kodPaneli("agent", id).kok, eylem: [ikonDugme("Kodu ayrı pencerede aç", "ayri", () => kodPenceresiAc("agent", id), "simge.yalniz-pc")] }];
+  const kodu = dugme("Kod", "ikincil", () => yan.degistir("kod"), "kod"); kodu.dataset.sekme = "kod";
   const duzenle = dugme("Düzenle", "ikincil", () => yan.degistir("ayarlar"), "ayar"); duzenle.dataset.sekme = "ayarlar";
   kok.sol = [avatar(a), el("div", el("h1", a.ad), el("p", a.aciklama))];
-  kok.eylem = [ikonDugme("Yeni sohbet", "kalem", () => o.s.sifirla()), duzenle, fazlaMenu([["Vitrinde paylaş", "paylas", () => paylas("agent", id)], ["Agent'ı sil", "cop", async () => { if (await eminMisin("Agent silinsin mi?", `"${a.ad}" silinir. Onu kullanan akış adımları çalışmaz.`)) { if (await komut("agent_sil", { agent: id }, true)) location.hash = "#/agentlar"; } }, true]])];
+  kok.eylem = [ikonDugme("Yeni sohbet", "kalem", () => o.s.sifirla()), kodu, duzenle, fazlaMenu([["Vitrinde paylaş", "paylas", () => paylas("agent", id)], ["Agent'ı sil", "cop", async () => { if (await eminMisin("Agent silinsin mi?", `"${a.ad}" silinir. Onu kullanan akış adımları çalışmaz.`)) { if (await komut("agent_sil", { agent: id }, true)) location.hash = "#/agentlar"; } }, true]])];
   return kok;
 }
 /* Ana sayfadan gelen mesajı agent'ın sohbetinde başlatır. */

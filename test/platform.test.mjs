@@ -182,3 +182,19 @@ test("arayüz dosyaları sunucunun listesiyle ve ikonlarla tutarlı", async () =
   const { IKON_RENK, ARAC_IKON } = await import("../platform/ikonlar.js"); for (const i of [...IKONLAR, ...Object.values(ARAC_IKON)]) assert.ok(IKON_RENK[i], "renk: " + i); for (const t of KUTUPHANE_ADLARI) assert.ok(ARAC_IKON[t], "araç simgesi: " + t);
   for (const d of (await readdir(new URL("platform/", kok))).filter((x) => x.endsWith(".js"))) { const m = await readFile(new URL("platform/" + d, kok), "utf8"); assert.doesNotMatch(m, /innerHTML|insertAdjacentHTML|outerHTML|\beval\(|document\.write/, d); }
 });
+
+test("kod tarafı: kütüphane aracı MCP üzerinden çalışır, kişisel anahtar modeli de açar", async () => {
+  const o = await kur({ KISI_ISTEK: "2" }); try {
+    const a = new Kisi(o.adres), dis = new Kisi(o.adres); await a.kaydol("kodcu"); const yetki = { authorization: "Bearer " + (await a.git("api/mcp-anahtar", "POST", {})).j.anahtar };
+    const cagir = async (name, args) => JSON.parse((await dis.git("mcp", "POST", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, yetki)).j.result.content[0].text);
+    const t = await cagir("ayrinti_oku", { tur: "arac", id: "fiyat_hesapla" }); assert.deepEqual([t.zorunlu, t.tur, t.onay, Object.keys(t.parametreler)], [["km", "palet"], "arac", false, ["km", "palet", "sogutmali", "indirim_orani"]]);
+    const once = (await a.git("api/ben")).j.surum; assert.deepEqual(await cagir("arac_calistir", { arac: "fiyat_hesapla", bilgiler: { km: 450, palet: 8 } }), { tutar_tl: 9420 });
+    assert.deepEqual(await cagir("arac_calistir", { arac: "bilgi_ara", bilgiler: { kelime: "salon" }, bilgi_notu: "Salon 5. katta" }), { satirlar: ["Salon 5. katta"] });
+    assert.match((await cagir("arac_calistir", { arac: "fiyat_hesapla", bilgiler: { km: 1 } })).hata, /palet/); assert.match((await cagir("arac_calistir", { arac: "soru_sor", bilgiler: { soru: "x" } })).hata, /insana/); assert.match((await cagir("arac_calistir", { arac: "__proto__" })).hata, /kütüphanede yok/);
+    for (const { ad } of KUTUPHANE) for (const b of [{}, { km: {}, palet: [], islem: "1/0", firma: null, kelime: 5 }]) assert.equal(typeof (await cagir("arac_calistir", { arac: ad, bilgiler: b })), "object", ad);
+    assert.equal((await a.git("api/ben")).j.surum, once, "araç çalıştırmak alanı değiştirmez");
+    const sor = (b) => dis.git("v1/chat/completions", "POST", { messages: [{ role: "user", content: "selam" }] }, b);
+    assert.equal((await sor({ authorization: "Bearer itu_uydurma_anahtar_000000000000" })).durum, 401); assert.equal((await sor(yetki)).durum, 200); assert.equal((await a.git("api/ben")).j.istek, 1); assert.equal((await sor(yetki)).durum, 200); assert.equal((await sor(yetki)).durum, 403);
+    const py = await asilFetch(o.adres + "/kod/agent_python.py"); assert.equal(py.status, 200); assert.match(py.headers.get("content-type"), /text\/plain/);
+  } finally { o.kapat(); }
+});

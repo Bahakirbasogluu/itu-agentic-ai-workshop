@@ -8,6 +8,7 @@
 - **Agent ekibi:** bir lider agent işi diğerlerine dağıtır (agent-to-agent).
 - **Akış:** agent, koşul, paralel kol ve insan onayı adımlarını tuvalde dizersin.
 - **Arayüz asistanı:** ekranını değiştiren agent. "Bana sipariş sayfası yap" dersin, MCP araçlarıyla yapar.
+- **Kod:** her agent'ın ve akışın Python karşılığı. Kodu değiştirince platform, platformu değiştirince kod değişir.
 - **Vitrin:** agent'ını ya da akışını sınıfla paylaşırsın.
 
 Hazırlayan: [Baha Kırbaşoğlu](https://github.com/Bahakirbasogluu)
@@ -35,10 +36,25 @@ Bütün firma, kişi ve tutarlar uydurmadır. Araçlar örnek veriyle çalışı
 2. **Kendi agent'ın:** asistana kurdur, talimatını ve araçlarını düzelt, ona bir sayfa yap.
 3. **Ekip ve akış:** agent ekibi kur, koşullu ve onaylı bir akış çiz, platforma MCP ile bağlan.
 
+## Kod tarafı
+Stüdyoda bir agent'ı ya da akışı açıp **Kod** düğmesine bas. Üstteki tanım platformla eşlenir, alttaki kod dört farklı yolu gösterir. Dosyalar olduğu gibi çalışır:
+
+| Dosya | Ne gösterir | Kurulum |
+|---|---|---|
+| [`kod/agent_python.py`](kod/agent_python.py) | Döngü, araç çağırma, insan onayı, hafıza ve ekip; kütüphanesiz | `pip install requests` |
+| [`kod/agent_langchain.py`](kod/agent_langchain.py) | Aynı agent, LangChain ile | `pip install langchain langchain-openai requests` |
+| [`kod/agent_mcp.py`](kod/agent_mcp.py) | Agent'ın araçlarını MCP sunucusu yapar | `pip install "mcp>=2" requests` |
+| [`kod/agent_a2a.py`](kod/agent_a2a.py) | Agent'ı A2A 1.0 ile başka agent'lara açar | `pip install requests` |
+| [`kod/akis_python.py`](kod/akis_python.py) | Akış, düz Python ile | `pip install requests` |
+| [`kod/akis_langgraph.py`](kod/akis_langgraph.py) | Aynı akış, LangGraph ile | `pip install langchain langchain-openai requests` |
+
+Dosyalar modeli ve platformun araçlarını stüdyodaki kişisel MCP adresinle kullanır. `python agent_python.py yayinla` dosyadaki tanımı platforma yazar. Platformdaki araçlar yalnızca örnek metin döndürür; kendi bilgisayarında araç fonksiyonlarının içine gerçek kod yazabilirsin.
+
 ## Nasıl çalışıyor?
 | Dosya | Ne yapar |
 |---|---|
 | [`platform/motor.js`](platform/motor.js) | Agent döngüsü, agent-to-agent ve akış. Önce buraya bak |
+| [`platform/kod-uret.js`](platform/kod-uret.js) | Tanımı Python'a çevirir ve Python'dan geri okur. Kodu çalıştırmaz |
 | [`platform/asistan.js`](platform/asistan.js) | Arayüz asistanının talimatı ve MCP araçlarına bağlanması |
 | [`kopru/komutlar.mjs`](kopru/komutlar.mjs) | Alanı değiştiren bütün komutlar, şemaları ve denetimi |
 | [`kopru/mcp.mjs`](kopru/mcp.mjs) | MCP sunucusu |
@@ -57,6 +73,11 @@ Stüdyoda **MCP** menüsünden kişisel adresini oluştur, sonra uygulamanı se�
 ## Test
 ```bash
 npm test
+```
+Python dosyaları, taklit sunucuya karşı (gereken paketler dosyanın başında yazıyor):
+```bash
+node test/taklit-ortam.mjs 8788
+python test/kod_test.py http://127.0.0.1:8788
 ```
 Gerçek modelle, sunucu çalışırken:
 ```bash

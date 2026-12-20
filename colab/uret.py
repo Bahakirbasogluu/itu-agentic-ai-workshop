@@ -10,7 +10,7 @@ md('''# İTÜ Agentic AI Workshop: Agent Atölyesi
 
 İTÜ Yapay Zeka Kulübü, 24 Aralık 2026. Baha Kırbaşoğlu
 
-Bu sayfada bir agent'ı sıfırdan yazıyoruz. Dört parçası var: **model, araçlar, döngü ve insan onayı**.
+Bu sayfada bir agent'ı sıfırdan yazıyoruz. Beş parçası var: **model, araçlar, döngü, insan onayı ve hafıza**. Sonunda aynı kodu Agent Stüdyosu'na bağlıyoruz.
 
 1. Önce **Dosya > Drive'a kopya kaydet** de. Değişikliklerin senin kopyanda kalır.
 2. Hücreleri sırayla çalıştır: hücreye tıkla, **Shift + Enter**.
@@ -89,6 +89,8 @@ def demo_model(mesajlar, araclar):
 
     if "kontrol et" in gorev.lower():
         return yaz("SORUN: Cevapta yükleme tarihi yok." if "tarih" not in gorev.lower().split("cevap:")[-1] else "UYGUN")
+    if mesajlar[-1].get("content") == "Az önce kaç palet için fiyat verdin?":
+        return yaz("8 palet için fiyat vermiştim." if len(mesajlar) > 2 else "Önceki konuşmayı göremiyorum.")
     if "8 palet" not in gorev:
         return yaz("Demo modu bu görevi bilmiyor. Kendi görevin için SAGLAYICI satırını değiştir.")
     if "mesafe_bul" not in adlar:
@@ -206,7 +208,48 @@ def agent(gorev, talimat=TALIMAT, araclar=None, en_fazla=8):
 print("\\nAgent:", agent(GOREV))''')
 md('''Hücreyi tekrar çalıştır, onayda **h** yaz ve sonuca bak.''')
 
-md('''## 5. Görevler
+md('''## 5. Hafıza ekle
+
+`agent` fonksiyonu her çağrıda sıfırdan başlar: önceki soruyu bilmez. Modelin kendi hafızası yoktur; hatırlamasını istediğin her şeyi her seferinde yeniden gönderirsin.
+
+Aşağıdaki sınıf konuşmayı `self.hafiza` listesinde tutar. Tek fark bu.''')
+kod('''class Agent:
+    def __init__(self, talimat=TALIMAT, araclar=None):
+        self.araclar = ARACLAR if araclar is None else araclar
+        self.hafiza = [{"role": "system", "content": talimat}]
+
+    def sor(self, gorev, en_fazla=8):
+        self.hafiza.append({"role": "user", "content": gorev})
+        for _ in range(en_fazla):
+            # 1. Modele hafızanın tamamı gider
+            cevap = modele_sor(self.hafiza, [a["tanim"] for a in self.araclar.values()])
+            # 2. Modelin cevabı hafızaya eklenir
+            self.hafiza.append({k: v for k, v in cevap.items() if k in ("role", "content", "tool_calls") and v is not None})
+            if not cevap.get("tool_calls"):
+                return cevap["content"]
+            for istek in cevap["tool_calls"]:
+                # 3. Araç çalışır, 4. sonucu hafızaya eklenir
+                sonuc = self.calistir(istek["function"])
+                self.hafiza.append({"role": "tool", "tool_call_id": istek["id"], "content": json.dumps(sonuc, ensure_ascii=False)})
+        return "Adım sınırına ulaştım."
+
+    def calistir(self, istek):
+        try:
+            a, bilgiler = self.araclar[istek["name"]], json.loads(istek["arguments"] or "{}")
+            return {"reddedildi": True} if a["onay"] and not onay_iste(istek["name"], bilgiler) else a["calistir"](**bilgiler)
+        except Exception as e:
+            return {"hata": str(e)}
+
+
+asistan = Agent()
+print("\\nAgent:", asistan.sor(GOREV))
+print("\\nAgent:", asistan.sor("Az önce kaç palet için fiyat verdin?"))
+print("\\nHafızadaki mesajlar:")
+for m in asistan.hafiza:
+    print(f"  {m['role']:<10}", (m.get("content") or "araç istedi: " + ", ".join(c["function"]["name"] for c in m["tool_calls"]))[:90])''')
+md('''Hafıza büyüdükçe her istekte daha çok metin gider, maliyet ve süre artar. Gerçek sistemlerde eski mesajlar özetlenir ya da yalnızca son birkaç tur gönderilir.''')
+
+md('''## 6. Görevler
 
 ### Görev A: talimatı değiştir (kod bilmeden olur)
 Aşağıdaki `TALIMATIM` metnini değiştir. Farkı görmek için `workshop` ya da `gemini` gerekir; demo modunda cevap kayıtlıdır.''')
@@ -251,7 +294,49 @@ print("Denetçi:", denetle("Siparişiniz açıldı, tutar 9420 TL."))
 
 # TODO: denetçi 'SORUN' diyorsa, bulduğu eksiği göreve ekleyip agent'ı en fazla iki kez yeniden çalıştır.''')
 
-md('''## 6. Kendi agent'ın
+md('''## 7. Agent Stüdyosu'na bağlan
+
+Stüdyo bir **MCP sunucusu**. MCP, araçları farklı programlara açan ortak bir dil: sunucu araçlarını listeler, istemci seçip çağırır. Aşağıdaki istemci 10 satır.
+
+1. Stüdyoda **MCP** ekranını aç, **Adres oluştur** de ve kopyala.
+2. Hücreyi çalıştır, sorunca yapıştır. Boş bırakırsan bölüm atlanır.''')
+kod('''STUDYO = getpass.getpass("MCP adresin (atlamak için Enter): ").strip()
+
+
+def mcp(metod, **bilgiler):
+    c = requests.post(STUDYO, json={"jsonrpc": "2.0", "id": 1, "method": metod, "params": bilgiler}, timeout=30)
+    if not c.ok:
+        raise RuntimeError(f"Stüdyo cevap vermedi ({c.status_code}). Adresi yeniden oluştur.")
+    return c.json()["result"]
+
+
+def studyo(komut, **bilgiler):
+    return json.loads(mcp("tools/call", name=komut, arguments=bilgiler)["content"][0]["text"])
+
+
+if STUDYO:
+    print("Sunucunun araçları:", ", ".join(t["name"] for t in mcp("tools/list")["tools"]))
+    print(studyo("arac_calistir", arac="mesafe_bul", bilgiler={"nereden": "Bursa", "nereye": "Ankara"}))''')
+md('''Şimdi bu sayfada yazdığın agent'ı stüdyoya gönder. Stüdyo ekranı açıksa agent birkaç saniye içinde orada belirir. Araç fonksiyonlarının örnek bir çıktısı gider.''')
+kod('''ORNEK_BILGI = {"mesafe_bul": {"nereden": "İstanbul", "nereye": "Ankara"}, "fiyat_hesapla": {"km": 450, "palet": 8}, "sogutma_farki": {"tutar_tl": 9420},
+               "siparis_ac": {"nereden": "İstanbul", "nereye": "Ankara", "palet": 8, "tutar_tl": 9420}}
+
+
+def studyoya_gonder(ad, rol, talimat, araclar):
+    ozel = [{"ad": n, "aciklama": a["tanim"]["function"]["description"], "onay": a["onay"],
+             "parametreler": [{"ad": p, "aciklama": p} for p in a["tanim"]["function"]["parameters"]["properties"]],
+             "cevap": json.dumps(a["calistir"](**ORNEK_BILGI[n]), ensure_ascii=False)} for n, a in araclar.items() if n in ORNEK_BILGI]
+    return studyo("agent_olustur", ad=ad, aciklama="Colab'da yazıldı.", rol=rol, talimat=talimat, ozel_araclar=ozel)
+
+
+if STUDYO:
+    print(studyoya_gonder("Colab asistanı", "Bir lojistik şirketinin sipariş asistanısın.", TALIMAT, ARACLAR))''')
+md('''**Ters yön:** stüdyoda herhangi bir agent'ı aç, **Kod** düğmesine bas. Orada o agent'ın Python, LangChain, MCP ve A2A karşılığı var. **Dosyanın tamamını kopyala** deyip aşağıya yapıştırabilirsin.
+
+LangChain için önce şunu çalıştır: `!pip install -q langchain langchain-openai`''')
+kod('''# Stüdyodan kopyaladığın kodu buraya yapıştır''')
+
+md('''## 8. Kendi agent'ın
 
 Bir iş seç, araçlarını yaz, çalıştır. Fikirler: ders programı asistanı, kulüp etkinlik planlayıcı, harcama takipçisi.
 
@@ -265,7 +350,8 @@ BENIM_TALIMATIM = """Buraya agent'ının rolünü ve kurallarını yaz."""
 # print(agent("Görevini buraya yaz", talimat=BENIM_TALIMATIM))''')
 md('''## Sonraki konular
 
-- **MCP:** araçları farklı agent'lara açan standart. [modelcontextprotocol.io](https://modelcontextprotocol.io)
+- **MCP:** [modelcontextprotocol.io](https://modelcontextprotocol.io)
+- **A2A:** agent'ların birbirine görev verdiği protokol. [a2a-protocol.org](https://a2a-protocol.org)
 - **Değerlendirme:** agent'ı örnek bir soru setiyle ölçme.
 - **Hazır kütüphaneler:** agent döngüsünü hazır sunan araçlar, ör. LangGraph, OpenAI Agents SDK.''')
 

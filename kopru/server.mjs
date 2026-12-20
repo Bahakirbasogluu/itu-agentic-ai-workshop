@@ -12,8 +12,8 @@ import { IKONLAR, KUTUPHANE, KomutHatasi, ARACLAR, komutCalistir, paketAc, paket
 import { mcpIstegi } from "./mcp.mjs";
 
 const KOK = join(dirname(fileURLToPath(import.meta.url)), "..");
-export const DOSYALAR = new Set(["index.html", "platform/favicon.svg", "agent.js", "vakalar.js", "platform/stil.css", "platform/uygulama.js", "platform/ortak.js", "platform/ikonlar.js", "platform/motor.js", "platform/asistan.js", "platform/sohbet.js", "platform/paneller.js", "platform/agentlar.js", "platform/akislar.js", "platform/sinif.js", "basit/index.html", "basit/app.js", "basit/style.css"]);
-const TUR = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml" };
+export const DOSYALAR = new Set(["index.html", "platform/favicon.svg", "agent.js", "vakalar.js", "platform/stil.css", "platform/uygulama.js", "platform/ortak.js", "platform/ikonlar.js", "platform/motor.js", "platform/asistan.js", "platform/sohbet.js", "platform/paneller.js", "platform/agentlar.js", "platform/akislar.js", "platform/sinif.js", "basit/index.html", "basit/app.js", "basit/style.css", "platform/kod.js", "platform/kod-uret.js", ...["agent_python", "agent_langchain", "agent_mcp", "agent_a2a", "akis_python", "akis_langgraph"].map((x) => `kod/${x}.py`)]);
+const TUR = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".py": "text/plain; charset=utf-8" };
 const MAKS_GOVDE = 300_000, MAKS_KAYIT = 120_000, KAYIT_SAYISI = 40;
 const BASLIK = {
   "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY",
@@ -84,7 +84,9 @@ export async function sunucuKur(ayar, { simdi = Date.now } = {}) {
 
   /* ---- model ---- */
   async function sohbet(req, res, kisi) {
-    if (!kisi && !kodDogru(req.headers.authorization)) return hata(res, 401, "Oda kodu yanlış.");
+    // Kendi bilgisayarındaki kod, kişisel MCP anahtarıyla da modeli kullanabilir; istek o kişinin sayacına yazılır.
+    const b = /^Bearer\s+(itu_\S+)$/i.exec(req.headers.authorization || "")?.[1]; kisi ||= b && depo.anahtardan(b);
+    if (!kisi && !kodDogru(req.headers.authorization)) return hata(res, 401, b ? "MCP adresi geçersiz. Stüdyodan yenisini oluştur." : "Oda kodu yanlış.");
     const t = simdi();
     if (t > ayar.bitis) return hata(res, 403, "Workshop modeli kapandı.");
     const g = await jsonOku(req, res); if (!g) return;

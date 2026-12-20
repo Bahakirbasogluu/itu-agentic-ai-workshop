@@ -2,7 +2,7 @@
    1) agentCalistir: modele sor, aracı çalıştır, sonucu geri ver, tekrarla
    2) agent_sor aracı: bir agent'ın başka bir agent'a görev vermesi (agent-to-agent)
    3) akisCalistir: adımları sırayla, paralel ya da koşullu çalıştırma */
-import { doldur, iste, SunucuHatasi } from "./ortak.js";
+import { doldur, iste, SunucuHatasi, yay } from "./ortak.js";
 import "../vakalar.js";
 
 const KUTUPHANE = new Map(globalThis.VAKALAR.flatMap((v) => v.araclar.map((a) => [a.ad, a])));
@@ -63,7 +63,11 @@ export async function agentCalistir({ agent, gorev, gecmis = [], agentlar = [], 
   // Arayüz asistanının araç sonuçları büyük olduğu için ondan yalnızca son üç tur kalır.
   const mesajlar = [...gecmisKirp(gecmis, dis ? 3 : 8), { role: "user", content: gorev }], sistem = { role: "system", content: dis?.sistem || sistemMetni(agent, ekip) };
 
+  // Kod görünümü bu olaylarla hangi satırın çalıştığını gösterir.
+  const haber = (asama, metin, arac) => dis || yay("kosu", { id: agent.id, asama, metin: String(metin || "").slice(0, 160), arac });
+
   async function aracCalistir(cagri) {
+    haber("arac", `${cagri.function.name}(${cagri.function.arguments || ""})`, cagri.function.name);
     const ad = cagri.function.name, is = isler.get(ad); let arg;
     try { arg = JSON.parse(cagri.function.arguments || "{}"); } catch { return { hata: "Parametreler okunamadı, geçerli JSON gönder." }; }
     if (!is) return { hata: "Bu araç sende yok." };
@@ -79,7 +83,7 @@ export async function agentCalistir({ agent, gorev, gecmis = [], agentlar = [], 
     }
     const oge = { t: "arac", ad, baslik: is.baslik, arg, agent: agent.ad }; iz.ekle(oge, ust); iz.hareket?.({ tur: "arac", kimden: agent.id, ad });
     let sonuc;
-    if (typeof is.onay === "function" ? is.onay() : is.onay) { const k = await sor.onay({ ad: is.baslik || ad, arg, agent: agent.ad }); durduysa(iptal); oge.onay = k; iz.degisti(oge); if (!k.onay) sonuc = { reddedildi: true, not: k.not || "İnsan bu işlemi onaylamadı." }; }
+    if (typeof is.onay === "function" ? is.onay() : is.onay) { haber("onay", ad, ad); const k = await sor.onay({ ad: is.baslik || ad, arg, agent: agent.ad }); durduysa(iptal); oge.onay = k; iz.degisti(oge); if (!k.onay) sonuc = { reddedildi: true, not: k.not || "İnsan bu işlemi onaylamadı." }; }
     if (!sonuc) {
       if (is.soru) { sonuc = { cevap: await sor.soru({ soru: String(arg.soru || ""), agent: agent.ad }) }; durduysa(iptal); }
       else try { sonuc = await is.calistir(arg, ctx); } catch (e) { if (e.name === "AbortError") throw e; sonuc = { hata: e instanceof SunucuHatasi ? e.message : "Araç bu bilgilerle çalışamadı. Parametreleri kontrol et." }; }
@@ -91,18 +95,20 @@ export async function agentCalistir({ agent, gorev, gecmis = [], agentlar = [], 
   try {
     for (let adim = 0; adim < MAKS_ADIM; adim++) {
       iz.bekliyor(`${agent.ad} düşünüyor`, ust);
+      haber("model", `${mesajlar.length + 1} mesaj ve ${tools.length} araç tanımı gitti`);
       const m = await modeleSor([sistem, ...mesajlar], tools, { iptal, sayac, bekleme: (x) => iz.bekliyor(x || `${agent.ad} düşünüyor`, ust) });
       durduysa(iptal); iz.bekliyor(null, ust);
       const metin = (m.content || "").trim(), cagrilar = m.tool_calls || [];
       mesajlar.push({ role: "assistant", content: m.content || null, ...(cagrilar.length ? { tool_calls: cagrilar } : {}) });
-      if (!cagrilar.length) { iz.ekle({ t: "cevap", metin, agent: agent.ad }, ust); return { metin, mesajlar }; }
+      haber("hafiza", cagrilar.length ? `model ${cagrilar.map((c) => c.function.name).join(", ")} istedi` : "model cevap yazdı");
+      if (!cagrilar.length) { haber("bitti", metin); iz.ekle({ t: "cevap", metin, agent: agent.ad }, ust); return { metin, mesajlar }; }
       if (metin) iz.ekle({ t: "dusunce", metin }, ust);
       sayac.arac += cagrilar.length;
       // Görev devirleri aynı anda yürür, diğer araçlar sırayla çalışır.
       const sonuclar = new Array(cagrilar.length), devir = (c) => isler.get(c.function.name)?.devir;
       await Promise.all([Promise.all(cagrilar.map(async (c, i) => { if (devir(c)) sonuclar[i] = await aracCalistir(c); })), (async () => { for (const [i, c] of cagrilar.entries()) if (!devir(c)) sonuclar[i] = await aracCalistir(c); })()]);
       durduysa(iptal);
-      cagrilar.forEach((c, i) => mesajlar.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(sonuclar[i]) }));
+      cagrilar.forEach((c, i) => { haber("sonuc", JSON.stringify(sonuclar[i]), c.function.name); mesajlar.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(sonuclar[i]) }); });
     }
     throw new SunucuHatasi(`${agent.ad} ${MAKS_ADIM} adımda bitiremedi ve durduruldu.`);
   } finally { iz.bekliyor(null, ust); iz.hareket?.({ tur: "bitti", agent: agent.id }); }
@@ -114,7 +120,7 @@ export async function akisCalistir({ akis, girdi, agentlar, adimDurumu, izAl, so
   const deger = { girdi }; class Durdu extends Error {}
   async function adim(a, onceki) {
     durduysa(iptal); const t = Date.now(), v = { ...deger, onceki }; let cikti = onceki, secilen;
-    adimDurumu(a.id, { durum: "calisiyor" });
+    adimDurumu(a.id, { durum: "calisiyor" }); yay("kosu", { id: akis.id, asama: "adim", adim: a.ad, metin: a.ad });
     try {
       if (a.tur === "agent") {
         const agent = agentlar.find((x) => x.id === a.agent); if (!agent) throw new SunucuHatasi(`"${a.ad}" adımının agent'ı silinmiş. Adımı düzenle.`);

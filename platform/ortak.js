@@ -130,7 +130,7 @@ export function benYaz(ben, hedef) {
 export const yenile = async (hedef) => benYaz(await iste("api/ben"), hedef);
 /* Arayüzdeki düğmeler de agent'ların kullandığı komutları kullanır. */
 export async function komut(ad, arg, sessiz) {
-  try { const r = await iste("api/komut", { method: "POST", govde: { ad, arg } }); if (!sessiz) benYaz(r.ben, r.hedef); else durum.ben = r.ben; return r; }
+  try { const r = await iste("api/komut", { method: "POST", govde: { ad, arg } }); if (!sessiz) benYaz(r.ben, r.hedef); else { durum.ben = r.ben; yay("sessiz"); } yay("degisti"); return r; }
   catch (e) { bildir(e.message); return null; }
 }
 export const geriAl = async () => { const r = await komut("geri_al", {}); if (r) bildir(r.ozet); };

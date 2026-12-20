@@ -2,6 +2,7 @@
 import { agentBul, akisBul, alan, avatar, dugme, durum, el, eminMisin, fazlaMenu, ikon, ikonDugme, komut, pencere, telefon, yan } from "./ortak.js";
 import { ADIM_IKON, adimAvatar, akisKos } from "./sohbet.js";
 import { paylas } from "./agentlar.js";
+import { kodPaneli, kodPenceresiAc } from "./kod.js";
 
 const W = 236, H = 74, GY = 58, GX = 40, SVG = "http://www.w3.org/2000/svg";
 const TUR = { agent: ["Agent", "Bir agent'a görev verir"], kosul: ["Koşul", "Evet ve hayır kollarına ayrılır"], paralel: ["Aynı anda", "Kolları aynı anda çalıştırır"], onay: ["İnsan onayı", "Sana sorar, reddedersen akış durur"], metin: ["Metin", "Önceki çıktılardan metin kurar"] };
@@ -151,9 +152,10 @@ export function akisSayfasi(id, kayitGirdi) {
   ciz(); duzCiz();
   requestAnimationFrame(() => { if (telefon() || parseFloat(tuval.style.width) > alanim.clientWidth) sigdir(); else alanim.scrollLeft = (alanim.scrollWidth - alanim.clientWidth) / 2; });
   const kok = el(".akis-sayfa", el(".tuval-kap", alanim, el(".yakinlas", ikonDugme("Uzaklaştır", "eksib", () => buyut(-0.1)), ikonDugme("Ekrana sığdır", "sigdir", sigdir), ikonDugme("Yakınlaştır", "artib", () => buyut(0.1)))));
-  kok.yan = [{ id: "calistir", ad: "Çalıştır", govde: calKap }, { id: "duzenle", ad: "Düzenle", govde: duzKap }];
+  kok.yan = [{ id: "calistir", ad: "Çalıştır", govde: calKap }, { id: "duzenle", ad: "Düzenle", govde: duzKap }, { id: "kod", ad: "Kod", govde: kodPaneli("akis", id).kok, eylem: [ikonDugme("Kodu ayrı pencerede aç", "ayri", () => kodPenceresiAc("akis", id), "simge.yalniz-pc")] }];
+  const kodu = dugme("Kod", "ikincil", () => yan.degistir("kod"), "kod"); kodu.dataset.sekme = "kod";
   kok.sol = [avatar(f), el("div", el("h1", f.ad), el("p", f.aciklama))];
-  kok.eylem = [ustCalis, ustDuzenle, fazlaMenu([["Vitrinde paylaş", "paylas", () => paylas("akis", id)], ["Akışı sil", "cop", async () => { if ((await eminMisin("Akış silinsin mi?", `"${f.ad}" silinir.`)) && (await komut("akis_sil", { akis: id }, true))) location.hash = "#/akislar"; }, true]])];
+  kok.eylem = [ustCalis, kodu, ustDuzenle, fazlaMenu([["Vitrinde paylaş", "paylas", () => paylas("akis", id)], ["Akışı sil", "cop", async () => { if ((await eminMisin("Akış silinsin mi?", `"${f.ad}" silinir.`)) && (await komut("akis_sil", { akis: id }, true))) location.hash = "#/akislar"; }, true]])];
   kok.birak = () => kontrol?.abort(); kok.mesgul = () => !!kontrol;
   return kok;
 }

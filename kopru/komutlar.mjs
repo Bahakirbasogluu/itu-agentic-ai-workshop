@@ -6,7 +6,7 @@ import { rastgele } from "./depo.mjs";
 
 export const IKONLAR = ["ev", "robot", "akis", "ekip", "belge", "mail", "banka", "kutu", "kamyon", "insan", "kalkan", "arama", "grafik", "takvim", "kitap", "kod", "kalp", "yildiz", "bayrak", "para", "ampul", "sohbet", "liste", "dunya", "muzik", "kahve", "deney", "top"];
 export const KUTUPHANE = globalThis.VAKALAR.flatMap((v) => v.araclar.map((a) => ({ ad: a.ad, grup: v.sektor, aciklama: a.aciklama, onay: !!a.onay })));
-const ARAC_ADLARI = new Set(KUTUPHANE.map((a) => a.ad));
+const ARAC_ADLARI = new Set(KUTUPHANE.map((a) => a.ad)), ARAC = new Map(globalThis.VAKALAR.flatMap((v) => v.araclar.map((a) => [a.ad, a])));
 export const YERLESIK = ["agentlar", "akislar", "gecmis", "vitrin", "mcp"];
 
 export class KomutHatasi extends Error {}
@@ -89,6 +89,7 @@ const AKIS = { ad: M("Akışın adı", 60), ikon, aciklama: M("Ne yaptığı", 2
 function denetle(s, v, yol = "girdi") {
   if (s.type === "object") {
     if (!v || typeof v !== "object" || Array.isArray(v)) olmadi(`${yol} bir nesne olmalı.`);
+    if (s.additionalProperties === true) return v;
     const fazla = Object.keys(v).filter((k) => !Object.hasOwn(s.properties, k));
     if (fazla.length) olmadi(`${yol} içinde bilinmeyen alan: ${fazla.slice(0, 5).join(", ")}. Kullanılabilecekler: ${Object.keys(s.properties).join(", ") || "yok"}.`);
     for (const k of s.required || []) if (v[k] == null) olmadi(`${yol} içinde "${k}" eksik.`);
@@ -109,6 +110,8 @@ function denetle(s, v, yol = "girdi") {
 const kucuk = (s) => String(s ?? "").trim().toLocaleLowerCase("tr");
 const ara = (l, x) => l.find((o) => o.id === x) || l.find((o) => kucuk(o.ad) === kucuk(x));
 const bul = (l, x, ne) => ara(l, x) || olmadi(`"${x}" adlı ${ne} yok. Olanlar: ${l.map((o) => `${o.ad} (${o.id})`).join(", ") || "yok"}.`);
+const aracBul = (x) => ARAC.get(x) || olmadi(`"${x}" kütüphanede yok. Kütüphane: ${[...ARAC_ADLARI].join(", ")}.`);
+const aracBilgisi = (a) => ({ ad: a.ad, aciklama: a.aciklama, parametreler: a.parametreler, zorunlu: a.zorunlu || Object.keys(a.parametreler), tur: a.tur || "arac", onay: !!a.onay });
 const sayfaBul = (k, x) => (x ? bul(k.arayuz.sayfalar, x, "sayfa") : k.arayuz.sayfalar[0]);
 function panelBul(k, id) { for (const s of k.arayuz.sayfalar) { const p = s.paneller.find((x) => x.id === id); if (p) return [s, p]; } return olmadi(`"${id}" kimlikli panel yok. Kimlikleri platformu_oku verir.`); }
 function panelKur(k, p) {
@@ -161,7 +164,14 @@ komut("platformu_oku", "Alanı oku", "Kişinin çalışma alanını özetler: te
     kutuphane: KUTUPHANE.map((a) => `${a.ad}: ${a.aciklama}`),
   },
 }), { okur: true });
-komut("ayrinti_oku", "Ayrıntıyı oku", "Bir agent'ın, akışın ya da panelin bütün alanlarını getirir. Güncellemeden önce kullan.", { tur: { type: "string", enum: ["agent", "akis", "panel"], description: "Ne okunacak" }, id: M("Kimliği ya da adı", 60) }, ["tur", "id"], (k, { tur, id }) => ({ sonuc: tur === "panel" ? panelBul(k, id)[1] : bul(tur === "agent" ? k.agentlar : k.akislar, id, tur === "agent" ? "agent" : "akış") }), { okur: true });
+komut("ayrinti_oku", "Ayrıntıyı oku", "Bir agent'ın, akışın, panelin ya da kütüphanedeki aracın bütün alanlarını getirir. Güncellemeden önce kullan.", { tur: { type: "string", enum: ["agent", "akis", "panel", "arac"], description: "Ne okunacak" }, id: M("Kimliği ya da adı", 60) }, ["tur", "id"], (k, { tur, id }) => ({ sonuc: tur === "arac" ? aracBilgisi(aracBul(id)) : tur === "panel" ? panelBul(k, id)[1] : bul(tur === "agent" ? k.agentlar : k.akislar, id, tur === "agent" ? "agent" : "akış") }), { okur: true });
+
+/* Kod tarafı (Python, LangChain, MCP) kütüphanedeki araçları buradan çalıştırır. Araçlar örnek veriyle çalışır, kişinin alanını değiştirmez. */
+komut("arac_calistir", "Kütüphane aracını çalıştır", "Kütüphanedeki bir aracı verilen bilgilerle çalıştırır ve sonucunu döndürür. Örnek veri kullanır.", { arac: M("Araç adı", 40), bilgiler: { type: "object", description: "Aracın parametreleri", properties: {}, additionalProperties: true }, bilgi_notu: M("bilgi_ara aracının arayacağı metin", 4000) }, ["arac"], (k, g) => {
+  const a = aracBul(g.arac), b = g.bilgiler || {}; if (a.tur === "soru") olmadi("Bu araç insana soru sorar; soruyu kendi programın sormalı.");
+  const eksik = aracBilgisi(a).zorunlu.filter((x) => b[x] == null); if (eksik.length) olmadi(`Eksik parametre: ${eksik.join(", ")}.`);
+  let s; try { s = a.calistir(b, { bilgi: g.bilgi_notu || "" }); } catch { olmadi("Araç bu bilgilerle çalışamadı. Parametreleri kontrol et."); } return { sonuc: s };
+}, { okur: true });
 
 komut("tema_degistir", "Temayı değiştir", "Renk, yazı tipi, köşe, boşluk, zemin deseni ve menü yerini değiştirir. Yalnızca değişecek alanları gönder.", TEMA, [], (k, a) => {
   if (!Object.keys(a).length) olmadi("En az bir alan gönder.");
