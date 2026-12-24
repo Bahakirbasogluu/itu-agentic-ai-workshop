@@ -26,10 +26,10 @@ Asistana "bana bir sipariş sayfası yap" denince:
 Bütün firma, kişi ve tutarlar uydurmadır. Araçlar örnek veriyle çalışır, gerçek bir sisteme bağlı değildir.
 
 ## Başla
-- **Workshop'ta:** [stüdyoyu aç](https://itu-agentic-workshop.greenstone-88e642e0.westeurope.azurecontainerapps.io), sahnedeki oda koduyla hesap aç. Model 24 Aralık 2026 21.00'e kadar açık; hesaplar workshop'tan sonra silinir.
+- **Workshop:** 24 Aralık 2026'da yapıldı. Canlı stüdyo ve hesaplar kapatıldı; aşağıdaki yollarla kendin çalıştırabilirsin.
 - **Kendi bilgisayarında:** Node 20 ya da üstü ve Azure AI Foundry'de bir model gerekir. Kurulum: [`kopru/README.md`](kopru/README.md).
 - **Hesapsız, internetsiz:** repoyu indir, [`basit/index.html`](basit/index.html) dosyasını tarayıcıda aç. Sektör agent'ları kayıtlı cevaplarla çalışır; istersen kendi [Gemini anahtarını](https://aistudio.google.com/apikey) bağlarsın.
-- **Python ile:** stüdyoda **Kod > Döngüyü kur** ekranından bağlantını kopyala, [Colab'da](https://colab.research.google.com/github/Bahakirbasogluu/itu-agentic-ai-workshop/blob/main/colab/agent_atolyesi.ipynb) aynı dört adımı çalıştırıp kendi agent'ını yaz.
+- **Python ile:** [Colab'da](https://colab.research.google.com/github/Bahakirbasogluu/itu-agentic-ai-workshop/blob/main/colab/agent_atolyesi.ipynb) döngünün dört adımını çalıştırıp kendi agent'ını yaz. İlk hücrede kutuyu boş bırakırsan kayıtlı cevaplarla, `gemini` seçersen kendi ücretsiz anahtarınla çalışır. Stüdyoyu kendin yayına aldıysan **Kod > Döngüyü kur** ekranındaki bağlantını da yapıştırabilirsin.
 
 ## Üç seviye
 1. **Hazır agent'lar:** birini çalıştır, bir aracını kapatıp karşılaştır, asistana görünümü değiştirt.

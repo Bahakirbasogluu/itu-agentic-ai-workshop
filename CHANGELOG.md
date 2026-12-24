@@ -3,6 +3,8 @@
 Kullanıcının fark edeceği değişiklikler. Bu dosya 20 Aralık 2026'da, önceki sürümler commit geçmişine bakılarak yazıldı.
 
 ## Yayınlanmadı
+### Değişti
+- Workshop sunucusu kapandı: README ve Colab artık kapanan adrese yönlendirmiyor, Colab boş kutuyla ya da Gemini anahtarıyla çalışıyor
 
 ## 20 Aralık 2026, akşam
 ### Eklendi

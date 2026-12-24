@@ -29,6 +29,11 @@ assert "Siparişin açıldı: SIP-1187. Tutar 9420 TL." in c, c; assert "SORUN" 
 _, r = kos(cevap="h"); assert "Onay verilmediği için" in r and "\nKullanıcı onay vermedi." in r, r
 ns["sogutma_farki"] = None
 print("demo: onay ve ret tamam")
+try:
+    kos("ODA-KODU"); raise AssertionError("adres yokken oda kodu kabul edildi")
+except ValueError as e:
+    assert "kapandı" in str(e), e
+print("adres yokken oda kodu net hata veriyor")
 # araç hataları döngüyü çökertmez
 sira = iter([
     {"role": "assistant", "content": None, "tool_calls": [{"id": "1", "type": "function", "function": {"name": "yok", "arguments": "{}"}}, {"id": "2", "type": "function", "function": {"name": "fiyat_hesapla", "arguments": "{bozuk"}}, {"id": "3", "type": "function", "function": {"name": "fiyat_hesapla", "arguments": '{"km": 1}'}}]},

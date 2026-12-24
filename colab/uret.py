@@ -23,16 +23,16 @@ Bütün veriler uydurmadır. Kişisel ya da gizli bilgi yazma.''')
 
 md('''## 1. Bağlan
 
-Stüdyoda **Kod > Döngüyü kur > Colab'da aç > Bağlantımı kopyala** de. Aşağıdaki hücreyi çalıştır, çıkan kutuya yapıştır, **Enter**'a bas. Model bu bağlantıyla çalışır, ayrıca anahtar gerekmez.
+Aşağıdaki hücreyi çalıştır, çıkan kutuya bağlantını ya da anahtarını yaz, **Enter**'a bas. Google, defterin GitHub'dan geldiğini söyleyen bir uyarı gösterirse **Yine de çalıştır** de.
 
-Google, defterin GitHub'dan geldiğini söyleyen bir uyarı gösterirse **Yine de çalıştır** de.
+- Kutuyu boş bırakırsan **kayıtlı cevaplarla** devam edersin. Anahtar gerekmez.
+- Gerçek bir modelle denemek için `SAGLAYICI` listesinden `gemini` seç ve kendi ücretsiz anahtarını gir ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)).
+- Stüdyoyu kendin yayına aldıysan **Kod > Döngüyü kur > Colab'da aç > Bağlantımı kopyala** de ve bağlantıyı yapıştır.
 
-- Bağlantın yoksa sahnedeki **oda kodunu** yazabilirsin.
-- Kutuyu boş bırakırsan **kayıtlı cevaplarla** devam edersin.
-- Workshop'tan sonra `SAGLAYICI` listesinden `gemini` seç ve kendi ücretsiz anahtarını gir ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)).''')
+Workshop sunucusu 24 Aralık 2026'da kapandı, oda kodu artık çalışmaz.''')
 kod('''#@title Bağlan { display-mode: "form" }
 SAGLAYICI = "workshop"  #@param ["workshop", "gemini"]
-WORKSHOP_ADRESI = "https://itu-agentic-workshop.greenstone-88e642e0.westeurope.azurecontainerapps.io"
+WORKSHOP_ADRESI = ""  # oda koduyla çalışan bir köprün varsa adresini yaz
 
 import getpass, inspect, json, time
 import requests
@@ -46,8 +46,10 @@ elif SAGLAYICI == "gemini":
 elif "/mcp/" in BAGLANTI:
     STUDYO, (KOK, ANAHTAR) = BAGLANTI, BAGLANTI.split("/mcp/")
     ADRES = KOK + "/v1"
-else:
+elif WORKSHOP_ADRESI:
     ADRES, ANAHTAR = WORKSHOP_ADRESI.rstrip("/") + "/v1", BAGLANTI
+else:
+    raise ValueError("Workshop sunucusu kapandı. Kutuyu boş bırak ya da SAGLAYICI listesinden gemini seç.")
 
 
 def gonder(govde):
@@ -287,7 +289,7 @@ md('''## 6. Agent Stüdyosu'na bağlan
 
 Stüdyo bir **MCP sunucusu**. MCP, araçları farklı programlara açan ortak bir dil: sunucu araçlarını listeler, istemci seçip çağırır. Aşağıdaki istemci 10 satır.
 
-İlk hücreye stüdyodaki bağlantını yazdıysan hazır. Oda koduyla girdiysen ya da boş bıraktıysan bu bölüm atlanır.''')
+İlk hücreye stüdyodaki bağlantını yazdıysan hazır. Kutuyu boş bıraktıysan ya da `gemini` seçtiysen bu bölüm atlanır.''')
 kod('''def mcp(metod, **bilgiler):
     c = requests.post(STUDYO, json={"jsonrpc": "2.0", "id": 1, "method": metod, "params": bilgiler}, timeout=30)
     if not c.ok:
